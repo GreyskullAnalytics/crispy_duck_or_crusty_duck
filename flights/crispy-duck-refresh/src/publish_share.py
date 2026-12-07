@@ -1,7 +1,7 @@
 """Copy the Dive's tables into a small native database and share only that.
 
 The share is public, so only the tables listed in config.yml are copied. `CREATE OR REPLACE
-SHARE` would change the share URL, so the share is created once and then updated in place.
+SHARE` would change the share URL, so the share is created once and updates itself.
 """
 from __future__ import annotations
 
@@ -28,20 +28,14 @@ def main() -> None:
     try:
         con.execute(f'CREATE DATABASE IF NOT EXISTS "{share["database"]}"')
         copy_tables(con, share["source"], share["database"], share["tables"])
-        try:
+        find = "SELECT url FROM md_information_schema.owned_shares WHERE name = ?"
+        if not con.execute(find, [share["name"]]).fetchone():  # UPDATE AUTOMATIC keeps it current after this
             con.execute(
                 f'CREATE SHARE "{share["name"]}" FROM "{share["database"]}" '
                 f'(ACCESS {share["access"]}, VISIBILITY {share["visibility"]}, UPDATE AUTOMATIC)'
             )
             log.info("created share %s", share["name"])
-        except Exception as exc:  # already exists is expected on every run after the first
-            if "already exists" not in str(exc).lower():
-                raise
-            con.execute(f'UPDATE SHARE "{share["name"]}"')
-            log.info("updated share %s", share["name"])
-        url = con.execute(
-            "SELECT url FROM md_information_schema.owned_shares WHERE name = ?", [share["name"]]
-        ).fetchone()
+        url = con.execute(find, [share["name"]]).fetchone()
         log.info("share url: %s", url[0] if url else "(not listed)")
     finally:
         con.close()
