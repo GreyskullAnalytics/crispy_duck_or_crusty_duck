@@ -76,8 +76,8 @@ def lookups() -> dict[str, dict]:
             {"id": 1, "name": "North West", "nameKey": "north-west", "code": "NW"},
             {"id": 2, "name": "Wales", "nameKey": "wales", "code": "WAL"},
             {"id": 3, "name": "Northern Ireland", "nameKey": "ni", "code": "NI"}]},
-        "SchemeTypes": {"schemeTypes": [{"schemeTypeId": 1, "schemeTypeKey": "FHRS"},
-                                        {"schemeTypeId": 2, "schemeTypeKey": "FHIS"}]},
+        "SchemeTypes": {"schemeTypes": [{"schemeTypeid": 1, "schemeTypeKey": "FHRS"},
+                                        {"schemeTypeid": 2, "schemeTypeKey": "FHIS"}]},
     }
 
 
@@ -95,6 +95,8 @@ class _Handler(BaseHTTPRequestHandler):
             btype = int(qs["businessTypeId"][0])
             page, size = int(qs["pageNumber"][0]), int(qs["pageSize"][0])
             rows = [r for r in build_establishments(type(self).snapshot) if r["BusinessTypeID"] == btype]
+            if type(self).snapshot == 2 and btype == 1:
+                rows.append(rows[0])  # the live API repeats a few businesses across pages
             chunk = rows[(page - 1) * size: page * size]
             body = {"establishments": chunk,
                     "meta": {"totalCount": len(rows), "totalPages": max(1, -(-len(rows) // size)),

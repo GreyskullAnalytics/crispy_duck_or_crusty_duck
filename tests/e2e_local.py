@@ -87,7 +87,7 @@ def main() -> None:
     con = duckdb.connect(str(db), read_only=True)
     snaps2 = con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0]
     assert snaps2 == 2, snaps2
-    assert con.execute("select count(*) from bronze.fhrs_establishment").fetchone()[0] == 240, "bronze must append"
+    assert con.execute("select count(*) from bronze.fhrs_establishment").fetchone()[0] == 241, "bronze must append"
     assert con.execute("select count(distinct release) from bronze.overture_places").fetchone()[0] == 2
     assert con.execute("select max(release) from silver.overture_places").fetchone()[0] == "2026-12-17.0"
     assert con.execute("select count(*) from silver.establishments where post_code like 'BT%'").fetchone()[0] == 0
