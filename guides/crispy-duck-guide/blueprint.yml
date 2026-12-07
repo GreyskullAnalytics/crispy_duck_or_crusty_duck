@@ -1,0 +1,47 @@
+schemaVersion: 1
+name: crispy-duck-guide
+title: Crispy Duck Guide
+description: Tells agents and collaborators how to query the Chinese food hygiene data.
+
+inputs:
+  gold:
+    blueprint: crispy-duck-refresh
+    output: gold
+
+resources:
+  guides:
+    crispy_duck:
+      title: Crispy Duck hygiene data
+      topic: data-sources/crispy-duck
+      description: Grain, columns and caveats for the Chinese food hygiene tables. Read before querying them.
+      source: guide.md
+      access: organization
+      deploy: true
+      references:
+        - type: catalog
+          input: gold
+          schema: serving
+          table: chinese_food_businesses
+        - type: catalog
+          input: gold
+          schema: serving
+          table: cuisine_ratings
+        - type: catalog
+          input: gold
+          schema: serving
+          table: name_stats
+        - type: catalog
+          input: gold
+          schema: serving
+          table: rating_snapshots
+        - type: flight
+          blueprint: crispy-duck-refresh
+          resource: refresh
+        - type: dive
+          blueprint: crispy-duck
+          resource: crispy_duck
+      targets:
+        preview:
+          title: Crispy Duck hygiene data:${target.branch} (Preview)
+          topic: data-sources/crispy-duck-${target.branch_slug}
+          deploy: false

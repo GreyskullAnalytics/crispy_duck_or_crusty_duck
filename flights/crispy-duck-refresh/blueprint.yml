@@ -32,8 +32,9 @@ resources:
       # No scheduleCron: the Lite plan cannot schedule Flights, so GitHub Actions starts it.
       # Under the deploy job's 120 minute limit, which waits for this run.
       maxRuntimeSec: 5400
-      # A deploy only updates the Flight. The monthly workflow runs it.
-      runOnDeploy: false
+      # TEMPORARY for the serving schema rename: set back to false (drop waitForRun) once deployed.
+      runOnDeploy: true
+      waitForRun: success
       secrets: []
       config:
         FULL_REFRESH_SILVER: "false"

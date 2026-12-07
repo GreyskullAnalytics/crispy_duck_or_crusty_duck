@@ -11,10 +11,10 @@ log = get_logger("share")
 
 
 def copy_tables(con, source: str, target: str, tables: list[str]) -> None:
-    con.execute(f'CREATE SCHEMA IF NOT EXISTS "{target}".gold')
+    con.execute(f'CREATE SCHEMA IF NOT EXISTS "{target}".serving')
     con.execute("BEGIN")  # viewers never see a mix of old and new tables
     for table in tables:
-        con.execute(f'CREATE OR REPLACE TABLE "{target}".gold."{table}" AS FROM "{source}".gold."{table}"')
+        con.execute(f'CREATE OR REPLACE TABLE "{target}".serving."{table}" AS FROM "{source}".serving."{table}"')
     con.execute("COMMIT")
 
 

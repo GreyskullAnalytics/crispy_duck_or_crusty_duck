@@ -12,4 +12,4 @@ models:
       fact:
         +schema: fact
       mart:
-        +schema: gold
+        +schema: serving

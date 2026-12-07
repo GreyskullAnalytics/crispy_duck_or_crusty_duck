@@ -30,7 +30,7 @@ MotherDuck-managed DuckLake database (`crispy_duck_lake`) and a Dive sits on top
 |---|---|---|
 | Bronze | dlt, append only. FSA ratings API and Overture Maps Places | [src/bronze/](flights/crispy-duck-refresh/src/bronze/) |
 | Silver | Jupyter notebook run with papermill. Cleans, types and matches | [src/silver/](flights/crispy-duck-refresh/src/silver/) |
-| Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `gold` | [dbt/](dbt/) |
+| Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `serving` | [dbt/](dbt/) |
 | Run | One MotherDuck Flight runs all of the above and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
 | Serving | A Dive deployed with MotherDuck Blueprints | [dives/crispy-duck/](dives/crispy-duck/) |
 
@@ -42,6 +42,7 @@ Settings, including the matching thresholds and cuisine mapping, are in [config.
 flights/crispy-duck-refresh/   the Flight: blueprint, entry point, bronze and silver
 dbt/                           gold models
 dives/crispy-duck/             the dashboard
+guides/crispy-duck-guide/      how to query the data, for agents and people
 scripts/                       start the Flight, maintenance
 tests/                         end to end test on synthetic data
 docs/                          diagrams and Blueprints docs
@@ -84,14 +85,15 @@ python tests/e2e_local.py --with-dbt
 
 CI runs the same test on pull requests without any secrets.
 
-## First run on MotherDuck
+## Run your own copy on MotherDuck
 
-1. Create the `motherduck-production` GitHub environment and add `MOTHERDUCK_TOKEN`.
-2. Merge to `main`. **Deploy Blueprints** creates the Flight.
-3. Run **Crispy Duck monthly refresh** manually. This builds the database and creates the `crispy_duck_gold` share.
-4. In [dives/crispy-duck/blueprint.yml](dives/crispy-duck/blueprint.yml) set `deploy: true` and `status: ready`, then push. The share URL is looked up for you.
-
-The Flight and the writes to DuckLake on MotherDuck have only been tested locally so far. Expect to fix small things on the first real run.
+1. Fork the repo and change `REPO` in [flight.py](flights/crispy-duck-refresh/src/flight.py) to your fork, because the Flight clones it.
+2. In [the Dive manifest](dives/crispy-duck/blueprint.yml) delete the `id` under `targets.prod`. It points at my Dive.
+3. In [the Flight manifest](flights/crispy-duck-refresh/blueprint.yml) set `runOnDeploy: true` and add `waitForRun: success`.
+   The first deploy then runs the pipeline and creates the share the Dive and Guide need.
+4. Create the `motherduck-production` GitHub environment, add `MOTHERDUCK_TOKEN` and push to `main`.
+   The Guide is shared with your organisation, so the token needs an admin.
+5. Once it has succeeded, set `runOnDeploy` back to `false` or every change to the Flight folder reruns everything.
 
 ## Public Dive
 
@@ -103,7 +105,7 @@ the gallery and choose public. MotherDuck reviews it before it appears.
 ## Secrets
 
 This repo is public. The only secret is `MOTHERDUCK_TOKEN`, stored on the `motherduck-production` environment
-and never in the repo. Use a dedicated service account, add required reviewers to the environment and set
+and never in the repo. For anything beyond a demo use a dedicated service account, add required reviewers to the environment and set
 "Require approval for outside contributors". `.env` files are git-ignored and the code never prints the token.
 
 ## Maintenance

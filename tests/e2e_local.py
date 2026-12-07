@@ -127,7 +127,7 @@ def main() -> None:
             "SELECT schema_name || '.' || table_name FROM duckdb_tables() WHERE database_name = 'public_copy'"
         ).fetchall()
         con.close()
-        assert sorted(t for (t,) in copied) == sorted(f"gold.{t}" for t in share["tables"]), copied
+        assert sorted(t for (t,) in copied) == sorted(f"serving.{t}" for t in share["tables"]), copied
         print("public copy ok")
 
     print("E2E PASSED", tmp)

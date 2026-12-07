@@ -2,14 +2,14 @@
 # Everything environment-specific can be overridden with environment variables
 # (see common.py). Secrets are never stored here.
 
-# The MotherDuck DuckLake database that holds bronze, silver and gold.
+# The MotherDuck DuckLake database that holds bronze, silver and the gold layer (dim, fact, serving).
 # Override with MOTHERDUCK_DATABASE (the dev database is crispy_duck_dev). A new name on purpose: the older crispy_duck database is not a DuckLake database.
 database: crispy_duck_lake
 
 schemas:
   bronze: bronze
   silver: silver
-  gold: gold
+  serving: serving
 
 # Food Standards Agency Food Hygiene Rating Scheme (FHRS), loaded from the FSA REST API.
 fhrs:
@@ -86,7 +86,7 @@ matching:
 # Published for the Dive.
 share:
   name: crispy_duck_gold
-  # Only these gold tables are copied from the lake into a native database, which is what gets shared.
+  # Only these serving tables are copied from the lake into a native database, which is what gets shared.
   source: crispy_duck_lake
   database: crispy_duck_public
   tables: [chinese_food_businesses, cuisine_ratings, name_stats, rating_snapshots]

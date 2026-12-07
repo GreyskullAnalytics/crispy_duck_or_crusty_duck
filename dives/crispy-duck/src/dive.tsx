@@ -18,19 +18,20 @@ const HEAD = "'CrispyHead', Impact, Haettenschweiler, 'Arial Narrow Bold', sans-
 const BODY = "'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif";
 const RATING_COLOURS = [C.red, C.red, C.red, C.yellow, C.blue, C.mint];
 
+const REPO = 'https://github.com/GreyskullAnalytics/crispy_duck_or_crusty_duck';
+const OGL = 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/';
 const SOURCES: [string, string][] = [
 	['FSA hygiene ratings', 'https://ratings.food.gov.uk/open-data'],
 	['Overture Maps Places', 'https://docs.overturemaps.org/guides/places/'],
-	['Open Government Licence v3.0', 'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/'],
-	['Source code', 'https://github.com/GreyskullAnalytics/crispy_duck_or_crusty_duck'],
+	['Source code', REPO],
 ];
 
 const N = (v: unknown): number => (v == null ? 0 : Number(v));
 const esc = (s: string) => s.replace(/'/g, "''").replace(/[%_\\]/g, '');
-const T = '"crispy_duck"."gold"."chinese_food_businesses"';
-const CUISINE = '"crispy_duck"."gold"."cuisine_ratings"';
-const NAMES = '"crispy_duck"."gold"."name_stats"';
-const SNAP = '"crispy_duck"."gold"."rating_snapshots"';
+const T = '"crispy_duck"."serving"."chinese_food_businesses"';
+const CUISINE = '"crispy_duck"."serving"."cuisine_ratings"';
+const NAMES = '"crispy_duck"."serving"."name_stats"';
+const SNAP = '"crispy_duck"."serving"."rating_snapshots"';
 
 const TIERS: Record<string, string[]> = {
 	'All': ['high', 'medium', 'low', 'name_only'],
@@ -193,6 +194,8 @@ export default function CrispyDuck() {
 	const localQ = useSQLQuery(`
 		SELECT BusinessName AS name, LocalAuthorityName AS la, PostCode AS pc, hygiene_rating AS rating, strftime(RatingDate,'%d %b %Y') AS rated, confidence_tier AS tier
 		FROM ${T} WHERE ${searchWhere} ORDER BY hygiene_rating ${worstFirst ? 'ASC' : 'DESC'}, BusinessName LIMIT 15`, { enabled: ch === 4 });
+	const updatedQ = useSQLQuery(`SELECT strftime(max(snapshot_date), '%d %B %Y') AS d FROM ${SNAP}`);
+	const updated = (updatedQ.data as { d?: unknown }[] | undefined)?.[0]?.d;
 	const trendQ = useSQLQuery(`
 		SELECT strftime(snapshot_date,'%d %b %Y') AS d, count(*) AS n, round(avg(hygiene_rating),3) AS avg_rating
 		FROM ${SNAP} GROUP BY snapshot_date ORDER BY snapshot_date`, { enabled: ch === 5 });
@@ -455,19 +458,22 @@ export default function CrispyDuck() {
 						<p style={{ fontSize: 14, color: C.muted, lineHeight: 1.5, margin: 0 }}>
 							Built end to end on MotherDuck with public data. Raw files in, cleaned and matched, ranked and served in one place. If you want your own data tidied up like this, I am Johnny at Greyskull Analytics.
 						</p>
+						<p style={{ fontSize: 14, lineHeight: 1.5, margin: '12px 0 0' }}>
+							<a href={REPO} target="_blank" rel="noopener noreferrer" style={{ color: C.mint, fontWeight: 700 }}>See the full end to end solution on GitHub →</a>
+						</p>
 					</div>
 					{nav}
 				</div>
 			)}
 
-			<footer style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', alignItems: 'center', fontSize: 12, color: C.muted, borderTop: `1px solid ${C.line}`, paddingTop: 12, marginTop: 18 }}>
-				<span style={{ flex: '1 1 320px' }}>
-					<span style={{ display: 'block' }}>Cuisine is inferred by matching Food Standards Agency records to Overture Maps categories, so a few places will be misfiled.</span>
-					<span style={{ display: 'block', marginTop: 4 }}>Data: {SOURCES.map(([label, href], i) => (<span key={href}>{i > 0 ? ' · ' : ''}<a href={href} target="_blank" rel="noopener noreferrer" style={{ color: C.mint }}>{label}</a></span>))}. Contains public sector information licensed under the Open Government Licence v3.0.</span>
-				</span>
-				<span>
+			<footer style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 12, lineHeight: 1.7, color: C.muted, borderTop: `1px solid ${C.line}`, paddingTop: 20, marginTop: 28, paddingBottom: 8 }}>
+				<span>Cuisine is inferred by matching Food Standards Agency records to Overture Maps categories, so a few places will be misfiled.</span>
+				<span>Data: {SOURCES.map(([label, href], i) => (<span key={href}>{i > 0 ? ' · ' : ''}<a href={href} target="_blank" rel="noopener noreferrer" style={{ color: C.mint }}>{label}</a></span>))}</span>
+				<span>Contains public sector information licensed under the <a href={OGL} target="_blank" rel="noopener noreferrer" style={{ color: C.mint }}>Open Government Licence v3.0</a>.</span>
+				<div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+					<span>{updated ? `Data last updated ${String(updated)}` : ''}</span>
 					<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><FooterLogo height={32} /> <span style={{ color: C.muted }}>on</span> <strong style={{ color: C.md }}>MotherDuck</strong> <span className="animate-bounce" style={{ display: 'inline-block', fontSize: 20 }}>🦆</span></span>
-				</span>
+				</div>
 			</footer>
 		</main>
 	);

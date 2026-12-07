@@ -1,4 +1,4 @@
-"""DESTRUCTIVE: drop and recreate silver, gold, dim and fact (bronze is kept unless --bronze).
+"""DESTRUCTIVE: drop and recreate silver, serving, dim and fact (bronze is kept unless --bronze).
 
 Requires --yes. The next monthly run (or full_refresh_silver.py) rebuilds everything from bronze.
 """
@@ -15,7 +15,7 @@ cfg = load_config()
 if not a.yes:
     raise SystemExit(f"Refusing to reset {cfg['database']} without --yes")
 con = connect(cfg)
-names = ["silver", "gold", "dim", "fact"] + (["bronze"] if a.bronze else [])
+names = ["silver", "serving", "dim", "fact"] + (["bronze"] if a.bronze else [])
 for n in names:
     con.execute(f'DROP SCHEMA IF EXISTS "{n}" CASCADE')
     con.execute(f'CREATE SCHEMA "{n}"')
