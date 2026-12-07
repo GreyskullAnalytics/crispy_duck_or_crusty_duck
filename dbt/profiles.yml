@@ -7,6 +7,7 @@ crispy_duck:
     md:
       type: duckdb
       path: "md:{{ env_var('MOTHERDUCK_DATABASE', 'crispy_duck_lake') }}"
+      is_ducklake: true # md: paths hide that it is DuckLake, so dbt would DROP ... CASCADE and fail
       threads: 4
     local:
       type: duckdb
