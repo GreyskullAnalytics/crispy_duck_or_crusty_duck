@@ -104,7 +104,7 @@ def overture_source(cfg: dict[str, Any], release: str):
         con = _open_s3_connection(cfg["overture"]["s3_base"])
         sql = _places_sql(cfg, release)
         log.info("reading Overture places release %s", release)
-        reader = con.execute(sql).fetch_record_batch(rows_per_batch=100_000)
+        reader = con.execute(sql).to_arrow_reader(100_000)
         total = 0
         for batch in reader:
             total += batch.num_rows

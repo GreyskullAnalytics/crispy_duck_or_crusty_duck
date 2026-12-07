@@ -1,10 +1,10 @@
 """Bronze stage: load FHRS and Overture into DuckLake with dlt, append only.
 
 Usage (from the repo root):
-    python pipeline/bronze/run.py                  # FHRS + Overture (if a new release exists)
-    python pipeline/bronze/run.py --only fhrs
-    python pipeline/bronze/run.py --only overture --force-overture
-    python pipeline/bronze/run.py --max-pages 1    # quick dry run
+    python flights/crispy-duck-refresh/src/bronze/run.py                  # FHRS + Overture (if a new release exists)
+    python flights/crispy-duck-refresh/src/bronze/run.py --only fhrs
+    python flights/crispy-duck-refresh/src/bronze/run.py --only overture --force-overture
+    python flights/crispy-duck-refresh/src/bronze/run.py --max-pages 1    # quick dry run
 """
 
 from __future__ import annotations

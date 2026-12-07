@@ -1,6 +1,6 @@
 # Pipeline configuration for Crispy Duck or Crusty Duck.
 # Everything environment-specific can be overridden with environment variables
-# (see pipeline/common.py). Secrets are never stored here.
+# (see common.py). Secrets are never stored here.
 
 # The MotherDuck DuckLake database that holds bronze, silver and gold.
 # Override with MOTHERDUCK_DATABASE (the dev database is crispy_duck_dev). A new name on purpose: the older crispy_duck database is not a DuckLake database.
@@ -74,7 +74,7 @@ cuisine:
   # when their name matches this pattern. Everything else is "Unknown".
   chinese_name_regex: "wok|dragon|peking|beijing|szechuan|sichuan|canton|chop suey|china|chinese|dim sum|mandarin|great wall|shanghai|hong kong|panda"
 
-# Matching thresholds (see pipeline/silver/silver_fhrs_overture.ipynb).
+# Matching thresholds (see silver/silver_fhrs_overture.ipynb).
 matching:
   h3_resolution: 9
   max_distance_m: 120
@@ -86,7 +86,11 @@ matching:
 # Published for the Dive.
 share:
   name: crispy_duck_gold
-  # ORGANIZATION keeps it inside your MotherDuck organisation.
-  # UNRESTRICTED lets anyone with the URL attach it.
-  access: ORGANIZATION
+  # Only these gold tables are copied from the lake into a native database, which is what gets shared.
+  source: crispy_duck_lake
+  database: crispy_duck_public
+  tables: [chinese_food_businesses, cuisine_ratings, name_stats, rating_snapshots]
+  # UNRESTRICTED lets anyone with the URL attach it (needed for the Dive Gallery).
+  # Only applied when the share is first created.
+  access: UNRESTRICTED
   visibility: DISCOVERABLE

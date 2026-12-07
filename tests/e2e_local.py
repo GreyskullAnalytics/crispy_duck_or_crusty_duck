@@ -1,6 +1,6 @@
 """End to end run on synthetic data, no network and no token.
 
-    python pipeline/tests/e2e_local.py
+    python tests/e2e_local.py
 
 Two simulated months: bronze appends twice, silver runs incrementally, dbt builds
 the star schema. Exits non-zero if anything is off.
@@ -16,7 +16,8 @@ from pathlib import Path
 
 import duckdb
 
-PIPELINE = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
+PIPELINE = ROOT / "flights" / "crispy-duck-refresh" / "src"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 
@@ -109,9 +110,25 @@ def main() -> None:
     print("rerun and full refresh ok")
 
     if "--with-dbt" in sys.argv:
-        dbt_env = dict(base_env, DBT_PROFILES_DIR=str(PIPELINE / "gold"))
-        sh(["dbt", "build", "--project-dir", str(PIPELINE / "gold")], dbt_env, cwd=PIPELINE / "gold")
+        dbt_env = dict(base_env, DBT_PROFILES_DIR=str(ROOT / "dbt"))
+        sh(["dbt", "build", "--project-dir", str(ROOT / "dbt")], dbt_env, cwd=ROOT / "dbt")
         print("dbt build ok")
+
+        sys.path.insert(0, str(PIPELINE))
+        import yaml
+        from publish_share import copy_tables
+
+        share = yaml.safe_load((PIPELINE / "config.yml").read_text(encoding="utf-8"))["share"]
+        con = duckdb.connect(str(db))
+        con.execute(f"ATTACH '{tmp / 'public.duckdb'}' AS public_copy")
+        for _ in range(2):  # the second run replaces the first
+            copy_tables(con, db.stem, "public_copy", share["tables"])
+        copied = con.execute(
+            "SELECT schema_name || '.' || table_name FROM duckdb_tables() WHERE database_name = 'public_copy'"
+        ).fetchall()
+        con.close()
+        assert sorted(t for (t,) in copied) == sorted(f"gold.{t}" for t in share["tables"]), copied
+        print("public copy ok")
 
     print("E2E PASSED", tmp)
 

@@ -1,0 +1,42 @@
+schemaVersion: 1
+name: crispy-duck-refresh
+title: Crispy Duck refresh
+description: Loads FSA ratings and Overture places, builds silver and gold in DuckLake and publishes the share.
+
+outputs:
+  gold:
+    share: gold
+
+resources:
+  shares:
+    # Created by the Flight on its first run. Keep in step with src/config.yml.
+    # UNRESTRICTED is what a public Dive Gallery entry needs.
+    gold:
+      name: crispy_duck_gold
+      database: crispy_duck_public
+      access: UNRESTRICTED
+      visibility: DISCOVERABLE
+      cleanup: false
+      targets:
+        preview:
+          name: crispy_duck_gold${var.preview_suffix}
+          database: crispy_duck_public${var.preview_suffix}
+          access: RESTRICTED
+          visibility: HIDDEN
+
+  flights:
+    refresh:
+      name: crispy-duck-refresh
+      source: src/flight.py
+      requirements: src/requirements.txt
+      # No scheduleCron: the Lite plan cannot schedule Flights, so GitHub Actions starts it.
+      maxRuntimeSec: 7200
+      runOnDeploy: false
+      secrets: []
+      config:
+        FULL_REFRESH_SILVER: "false"
+        FORCE_OVERTURE: "false"
+      targets:
+        preview:
+          name: crispy-duck-refresh:${target.branch} (Preview)
+          deploy: false

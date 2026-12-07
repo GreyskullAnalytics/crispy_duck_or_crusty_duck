@@ -16,7 +16,6 @@ import duckdb
 import yaml
 
 PIPELINE_DIR = Path(__file__).resolve().parent
-REPO_DIR = PIPELINE_DIR.parent
 CONFIG_PATH = Path(os.environ.get("CRISPY_DUCK_CONFIG", PIPELINE_DIR / "config.yml"))
 
 

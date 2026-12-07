@@ -25,9 +25,10 @@ __pycache__/
 # crispy duck pipeline
 *.duckdb
 *.duckdb.wal
-pipeline/gold/target/
-pipeline/gold/logs/
-pipeline/gold/dbt_packages/
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
 .dlt/secrets.toml
 .env.*
 executed/

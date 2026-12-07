@@ -1,0 +1,10 @@
+duckdb==2.0.1
+dlt[motherduck]==1.31.0
+dbt-core==1.12.8
+dbt-duckdb==1.11.1
+papermill==2.7.0
+ipykernel>=6.29
+nbformat>=5.10
+pyyaml>=6
+requests>=2.32
+pyarrow>=16

@@ -1,7 +1,7 @@
 version: 2
 sources:
   - name: silver
-    description: Typed, cleaned tables built by the silver notebook (pipeline/silver).
+    description: Typed, cleaned tables built by the silver notebook (flights/crispy-duck-refresh/src/silver).
     database: "{{ target.database }}"
     schema: silver
     tables:

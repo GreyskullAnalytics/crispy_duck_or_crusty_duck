@@ -12,7 +12,7 @@ with named as (
 )
 select
     name_key,
-    mode(array_to_string(list_transform(string_split(lower(business_name), ' '), w -> upper(w[1:1]) || w[2:]), ' '))                                        as display_name,
+    mode(array_to_string(list_transform(string_split(lower(business_name), ' '), lambda w: upper(w[1:1]) || w[2:]), ' '))                                        as display_name,
     count(*)                                                                   as n,
     round(avg(rating_value), 3)                                                as avg_rating,
     round(100.0 * count(*) filter (where rating_value <= 2) / count(*), 1)     as pct_poor

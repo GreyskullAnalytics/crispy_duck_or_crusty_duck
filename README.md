@@ -19,21 +19,33 @@
 ## What it does
 
 The Food Standards Agency publishes hygiene ratings but does not say what food a business serves. I take the
-cuisine from Overture Maps Places by matching the two on location and name. Everything lives in one
+cuisine from Overture Maps Places by matching the two on location and name. The medallion lives in one
 MotherDuck-managed DuckLake database (`crispy_duck_lake`) and a Dive sits on top.
 
 ## Architecture
 
-![Architecture: FSA and Overture feed a monthly GitHub Actions run that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
+![Architecture: FSA and Overture feed a monthly Flight run that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
 
 | Layer | Tool | Where |
 |---|---|---|
-| Bronze | dlt, append only. FSA ratings API and Overture Maps Places | [pipeline/bronze/](pipeline/bronze/) |
-| Silver | Jupyter notebook run with papermill. Cleans, types and matches | [pipeline/silver/](pipeline/silver/) |
-| Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `gold` | [pipeline/gold/](pipeline/gold/) |
+| Bronze | dlt, append only. FSA ratings API and Overture Maps Places | [src/bronze/](flights/crispy-duck-refresh/src/bronze/) |
+| Silver | Jupyter notebook run with papermill. Cleans, types and matches | [src/silver/](flights/crispy-duck-refresh/src/silver/) |
+| Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `gold` | [dbt/](dbt/) |
+| Run | One MotherDuck Flight runs all of the above and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
 | Serving | A Dive deployed with MotherDuck Blueprints | [dives/crispy-duck/](dives/crispy-duck/) |
 
-Settings, including the matching thresholds and cuisine mapping, are in [pipeline/config.yml](pipeline/config.yml).
+Settings, including the matching thresholds and cuisine mapping, are in [config.yml](flights/crispy-duck-refresh/src/config.yml).
+
+## Repo layout
+
+```
+flights/crispy-duck-refresh/   the Flight: blueprint, entry point, bronze and silver
+dbt/                           gold models
+dives/crispy-duck/             the dashboard
+scripts/                       start the Flight, maintenance
+tests/                         end to end test on synthetic data
+docs/                          diagrams and Blueprints docs
+```
 
 ## Data flow
 
@@ -55,17 +67,19 @@ Every business gets a cuisine and a confidence tier, so you can see how much to 
 
 ## Schedule
 
-[crispy_duck_monthly.yaml](.github/workflows/crispy_duck_monthly.yaml) runs at 06:00 UTC on the 1st of each
-month and on demand. Overture is checked every month and only loaded when a new release exists. A keep-alive
-job stops GitHub disabling the schedule on a quiet public repo.
+The Lite plan cannot schedule Flights, so [crispy_duck_monthly.yaml](.github/workflows/crispy_duck_monthly.yaml)
+starts it at 06:00 UTC on the 1st of each month and on demand. The work happens on MotherDuck. The workflow only
+starts the run, waits and prints the log. A keep-alive job stops GitHub disabling the schedule on a quiet public repo.
+
+The Flight is a single file, so it clones this repo's `main` branch and runs the code from there.
 
 ## Run it locally on synthetic data
 
 No network and no token needed:
 
 ```
-pip install -r pipeline/requirements.txt
-python pipeline/tests/e2e_local.py --with-dbt
+pip install -r flights/crispy-duck-refresh/src/requirements.txt
+python tests/e2e_local.py --with-dbt
 ```
 
 CI runs the same test on pull requests without any secrets.
@@ -73,10 +87,18 @@ CI runs the same test on pull requests without any secrets.
 ## First run on MotherDuck
 
 1. Create the `motherduck-production` GitHub environment and add `MOTHERDUCK_TOKEN`.
-2. Run **Crispy Duck monthly refresh** manually. The log prints the share URL.
-3. Put that URL in [dives/crispy-duck/blueprint.yml](dives/crispy-duck/blueprint.yml), set `deploy: true` and `status: ready`, then push.
+2. Merge to `main`. **Deploy Blueprints** creates the Flight.
+3. Run **Crispy Duck monthly refresh** manually. This builds the database and creates the `crispy_duck_gold` share.
+4. In [dives/crispy-duck/blueprint.yml](dives/crispy-duck/blueprint.yml) set `deploy: true` and `status: ready`, then push. The share URL is looked up for you.
 
-The dlt and dbt writes to DuckLake on MotherDuck have only been tested locally so far. Expect to fix small things on the first real run.
+The Flight and the writes to DuckLake on MotherDuck have only been tested locally so far. Expect to fix small things on the first real run.
+
+## Public Dive
+
+The share is `UNRESTRICTED` so the Dive can go in the [Dive Gallery](https://motherduck.com/dive-gallery/about/).
+It does not share the lake: the Flight copies the four tables the Dive reads into a small native database,
+`crispy_duck_public`, and shares only that. Submit the deployed Dive through
+the gallery and choose public. MotherDuck reviews it before it appears.
 
 ## Secrets
 
