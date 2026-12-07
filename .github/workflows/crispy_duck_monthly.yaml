@@ -1,0 +1,78 @@
+name: Crispy Duck monthly refresh
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"   # 06:00 UTC on the 1st of each month
+  workflow_dispatch:
+    inputs:
+      full_refresh_silver:
+        description: Rebuild silver from every bronze load
+        type: boolean
+        default: false
+      force_overture:
+        description: Reload Overture even if this release is already in bronze
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crispy-duck-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: motherduck-production
+    env:
+      MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+      DBT_PROFILES_DIR: pipeline/gold
+      NORMALIZE__PARQUET_NORMALIZER__ADD_DLT_LOAD_ID: "true"
+      NORMALIZE__PARQUET_NORMALIZER__ADD_DLT_ID: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - run: python -m ipykernel install --user --name python3
+
+      - name: Bronze (dlt, append only)
+        run: python pipeline/bronze/run.py --only all ${{ inputs.force_overture && '--force-overture' || '' }}
+
+      - name: Silver (notebook via papermill)
+        run: |
+          mkdir -p executed
+          papermill pipeline/silver/silver_fhrs_overture.ipynb executed/silver_fhrs_overture.ipynb \
+            -p full_refresh ${{ inputs.full_refresh_silver && 'True' || 'False' }}
+
+      - name: Gold (dbt build)
+        run: dbt build --project-dir pipeline/gold
+
+      - name: Publish share
+        run: python pipeline/publish_share.py
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: run-artifacts
+          path: |
+            executed/
+            pipeline/gold/target/run_results.json
+          retention-days: 30
+
+  keep-alive:
+    # Scheduled workflows on public repos are disabled after 60 days without repo activity.
+    needs: refresh
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable scheduling clock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/crispy_duck_monthly.yaml/enable"

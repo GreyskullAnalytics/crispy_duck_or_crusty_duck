@@ -1,0 +1,15 @@
+name: crispy_duck
+version: "1.0.0"
+profile: crispy_duck
+model-paths: ["models"]
+macro-paths: ["macros"]
+models:
+  crispy_duck:
+    gold:
+      +materialized: table
+      dim:
+        +schema: dim
+      fact:
+        +schema: fact
+      mart:
+        +schema: gold

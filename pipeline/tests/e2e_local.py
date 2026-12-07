@@ -1,0 +1,120 @@
+"""End to end run on synthetic data, no network and no token.
+
+    python pipeline/tests/e2e_local.py
+
+Two simulated months: bronze appends twice, silver runs incrementally, dbt builds
+the star schema. Exits non-zero if anything is off.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import duckdb
+
+PIPELINE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fixtures  # noqa: E402
+
+
+def sh(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> None:
+    result = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True)
+    if result.returncode:
+        print(result.stdout[-4000:], result.stderr[-4000:])
+        raise SystemExit(f"FAILED: {' '.join(cmd)}")
+
+
+def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False) -> None:
+    import papermill as pm
+
+    old = os.environ.copy()
+    os.environ.update(env)
+    try:
+        pm.execute_notebook(
+            str(PIPELINE / "silver" / "silver_fhrs_overture.ipynb"),
+            str(tmp / f"silver_{name}.ipynb"),
+            parameters={"full_refresh": full_refresh},
+            cwd=str(PIPELINE / "silver"),
+            progress_bar=False,
+            kernel_name="python3",
+        )
+    finally:
+        os.environ.clear()
+        os.environ.update(old)
+
+
+def main() -> None:
+    tmp = Path(tempfile.mkdtemp(prefix="crispy_e2e_"))
+    db = tmp / "e2e.duckdb"
+    ov = tmp / "overture"
+    fixtures.write_overture(ov, "2026-11-18.0")
+    fixtures.write_overture(ov, "2026-12-17.0")
+    base_env = dict(
+        os.environ,
+        CRISPY_DUCK_LOCAL_DB=str(db),
+        OVERTURE_BASE=str(ov),
+        DLT_DATA_DIR=str(tmp / "dlt"),
+    )
+    py = sys.executable
+
+    # Month 1
+    server, url = fixtures.start_api(1)
+    env = dict(base_env, FHRS_API_BASE=url, OVERTURE_RELEASE="2026-11-18.0")
+    sh([py, str(PIPELINE / "bronze" / "run.py")], env)
+    silver(env, tmp, "m1")
+    server.shutdown()
+
+    con = duckdb.connect(str(db), read_only=True)
+    assert con.execute("select count(*) from silver.establishment_snapshot").fetchone()[0] > 0
+    n1 = con.execute("select count(*) from silver.establishments").fetchone()[0]
+    snaps1 = con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0]
+    con.close()
+    assert snaps1 == 1, snaps1
+    print(f"month 1 ok: {n1} establishments")
+
+    # Month 2: re-rated businesses and a new Overture release
+    server, url = fixtures.start_api(2)
+    env = dict(base_env, FHRS_API_BASE=url, OVERTURE_RELEASE="2026-12-17.0")
+    sh([py, str(PIPELINE / "bronze" / "run.py")], env)
+    silver(env, tmp, "m2")
+    server.shutdown()
+
+    con = duckdb.connect(str(db), read_only=True)
+    snaps2 = con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0]
+    assert snaps2 == 2, snaps2
+    assert con.execute("select count(*) from bronze.fhrs_establishment").fetchone()[0] == 240, "bronze must append"
+    assert con.execute("select count(distinct release) from bronze.overture_places").fetchone()[0] == 2
+    assert con.execute("select max(release) from silver.overture_places").fetchone()[0] == "2026-12-17.0"
+    assert con.execute("select count(*) from silver.establishments where post_code like 'BT%'").fetchone()[0] == 0
+    chinese = con.execute("select count(*) from silver.establishment_cuisine where cuisine = 'Chinese'").fetchone()[0]
+    assert chinese > 0
+    print("month 2 ok: incremental silver, appended bronze, newest Overture release matched")
+    con.close()
+
+    # A rerun with nothing new must not add snapshots
+    silver(env, tmp, "m2b")
+    con = duckdb.connect(str(db), read_only=True)
+    assert con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0] == 2
+    con.close()
+
+    # Full refresh rebuilds the same thing
+    silver(env, tmp, "m2c", full_refresh=True)
+    con = duckdb.connect(str(db), read_only=True)
+    assert con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0] == 2
+    con.close()
+    print("rerun and full refresh ok")
+
+    if "--with-dbt" in sys.argv:
+        dbt_env = dict(base_env, DBT_PROFILES_DIR=str(PIPELINE / "gold"))
+        sh(["dbt", "build", "--project-dir", str(PIPELINE / "gold")], dbt_env, cwd=PIPELINE / "gold")
+        print("dbt build ok")
+
+    print("E2E PASSED", tmp)
+
+
+if __name__ == "__main__":
+    main()

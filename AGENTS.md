@@ -1,6 +1,6 @@
 # Working in this MotherDuck project
 
-Read [README.md](README.md) first. This is a customer deployment repository, not the Blueprints tool's source code.
+Read [README.md](README.md) first, then the [Blueprints template README](docs/blueprints-template-readme.md) for the deployment workflow. This is a customer deployment repository, not the Blueprints tool's source code.
 
 ## Choose the right task
 

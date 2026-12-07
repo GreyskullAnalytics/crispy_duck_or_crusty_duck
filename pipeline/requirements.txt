@@ -1,0 +1,9 @@
+dlt[motherduck]>=1.4,<2
+duckdb>=1.3
+dbt-duckdb>=1.9
+papermill>=2.6
+ipykernel>=6.29
+nbformat>=5.10
+pyyaml>=6
+requests>=2.32
+pyarrow>=16

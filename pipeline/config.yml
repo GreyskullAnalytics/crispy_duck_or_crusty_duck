@@ -1,0 +1,92 @@
+# Pipeline configuration for Crispy Duck or Crusty Duck.
+# Everything environment-specific can be overridden with environment variables
+# (see pipeline/common.py). Secrets are never stored here.
+
+# The MotherDuck DuckLake database that holds bronze, silver and gold.
+# Override with MOTHERDUCK_DATABASE (the dev database is crispy_duck_dev). A new name on purpose: the older crispy_duck database is not a DuckLake database.
+database: crispy_duck_lake
+
+schemas:
+  bronze: bronze
+  silver: silver
+  gold: gold
+
+# Food Standards Agency Food Hygiene Rating Scheme (FHRS), loaded from the FSA REST API.
+fhrs:
+  api_base: https://api.ratings.food.gov.uk
+  api_version: "2"
+  # Lookups loaded from the API on every run. Key is the table suffix in bronze
+  # (bronze.fhrs_<key>), value is the endpoint and the key of the list in the reply.
+  lookups:
+    authorities: {path: Authorities, key: authorities}
+    business_types: {path: BusinessTypes/basic, key: businessTypes}
+    ratings: {path: Ratings, key: ratings}
+    regions: {path: Regions/basic, key: regions}
+    scheme_types: {path: SchemeTypes, key: schemeTypes}
+  # FHRS covers England, Wales and Northern Ireland. Silver drops BT postcodes.
+  scheme_type_key: FHRS
+  # 1 = Restaurant/Cafe/Canteen, 7844 = Takeaway/sandwich shop.
+  business_type_ids: [1, 7844]
+  page_size: 5000
+  # Set to a small number for a quick dry run (first N pages per business type).
+  max_pages: null
+
+# Overture Maps Places.
+overture:
+  # "latest" resolves the newest published release at run time. Pin a release
+  # (for example 2026-11-18.0) for a reproducible run.
+  release: latest
+  stac_catalog: https://stac.overturemaps.org/catalog.json
+  s3_base: s3://overturemaps-us-west-2/release
+  country: GB
+  # Keep places whose category hierarchy starts in one of these roots
+  # (food_and_drink in the current taxonomy, eat_and_drink in the older one).
+  # Matching to FHRS happens in silver.
+  category_roots: [food_and_drink, eat_and_drink]
+
+# Silver cleaning rules.
+silver:
+  exclude_postcode_prefixes: [BT]
+
+# Cuisine tagging, done in the silver notebook from the matched Overture category.
+cuisine:
+  # cuisine label -> Overture primary categories that count as that cuisine.
+  # A matched business whose category is not listed here is tagged "Other".
+  categories:
+    Chinese:
+      - chinese_restaurant
+      - cantonese_restaurant
+      - dim_sum_restaurant
+      - hong_kong_style_cafe
+      - szechuan_restaurant
+      - indo_chinese_restaurant
+    Indian: [indian_restaurant]
+    Fish and chips: [fish_and_chips_restaurant]
+    Pizza: [pizza_restaurant]
+    Italian: [italian_restaurant]
+    Kebab: [doner_kebab_restaurant]
+    Thai: [thai_restaurant]
+    Burgers: [burger_restaurant]
+    Japanese: [japanese_restaurant, sushi_restaurant, ramen_restaurant]
+    Turkish: [turkish_restaurant]
+    Chicken: [chicken_restaurant]
+  # Businesses with no Overture match are tagged Chinese (confidence "name_only")
+  # when their name matches this pattern. Everything else is "Unknown".
+  chinese_name_regex: "wok|dragon|peking|beijing|szechuan|sichuan|canton|chop suey|china|chinese|dim sum|mandarin|great wall|shanghai|hong kong|panda"
+
+# Matching thresholds (see pipeline/silver/silver_fhrs_overture.ipynb).
+matching:
+  h3_resolution: 9
+  max_distance_m: 120
+  min_name_similarity: 0.8
+  postcode_min_name_similarity: 0.9
+  high: {min_name_similarity: 0.95, max_distance_m: 60}
+  medium: {min_name_similarity: 0.88, postcode_min_name_similarity: 0.95}
+
+# Published for the Dive.
+share:
+  name: crispy_duck_gold
+  # ORGANIZATION keeps it inside your MotherDuck organisation.
+  # UNRESTRICTED lets anyone with the URL attach it.
+  access: ORGANIZATION
+  visibility: DISCOVERABLE

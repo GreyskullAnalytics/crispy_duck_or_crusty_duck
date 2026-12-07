@@ -1,0 +1,226 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------- facts
+  - name: establishment_rating
+    description: >
+      Food Hygiene Rating Scheme (FHRS) ratings for restaurants, cafes, canteens and takeaways in
+      England and Wales. Grain: one row per establishment, holding its current rating (the newest
+      bronze load). Establishments with no real rating date are excluded: the source marks Exempt,
+      AwaitingInspection and AwaitingPublication with 1900/1901 placeholder dates, so only scored
+      ratings (0 to 5) appear here. The history lives in establishment_rating_snapshot.
+    columns:
+      - name: fhrs_id
+        description: FSA's unique establishment identifier (FHRSID). Primary key of the fact and foreign key to establishment.
+        data_tests:
+          - unique
+          - not_null
+          - relationships: {arguments: {to: ref('establishment'), field: fhrs_id}}
+      - name: local_authority_code
+        description: Code of the local authority that inspected the establishment. Foreign key to local_authority.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('local_authority'), field: local_authority_code}}
+      - name: business_type_id
+        description: FSA business type (restaurant, takeaway and so on). Foreign key to business_type.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('business_type'), field: business_type_id}}
+      - name: rating_value
+        description: The FHRS rating as an integer, 0 (urgent improvement necessary) to 5 (very good). Higher is better. Foreign key to rating.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('rating'), field: rating_value}}
+      - name: rating_date
+        description: Date of the inspection that produced the current rating. Foreign key to date.date.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('date'), field: date}}
+      - name: hygiene_score
+        description: Inspector's score for food hygiene practices. Lower is better. Null where the source did not publish a score.
+      - name: structural_score
+        description: Inspector's score for structural compliance (cleanliness, layout, ventilation, facilities). Lower is better. Null where the source did not publish a score.
+      - name: confidence_in_management_score
+        description: Inspector's score for confidence in management and food safety controls. Lower is better. Null where the source did not publish a score.
+      - name: new_rating_pending
+        description: True when a re-inspection has been carried out and a new rating is awaiting publication (for example, during an appeal period).
+      - name: rating_count
+        description: Constant 1 on every row. Sum it to count rated establishments.
+
+  - name: establishment_rating_snapshot
+    description: >
+      Periodic snapshot fact. Grain: one row per establishment per monthly snapshot. Each bronze load
+      is a full copy of the FSA data, so this table is the rating history. Same scoring rules as
+      establishment_rating.
+    columns:
+      - name: snapshot_date
+        description: Date the snapshot was loaded into bronze. Foreign key to date.date.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('date'), field: date}}
+      - name: fhrs_id
+        description: FSA's unique establishment identifier. Together with snapshot_date it identifies a row. A business that has since left the FSA data has no establishment row, so this relationship only warns.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('establishment'), field: fhrs_id}
+              config: {severity: warn}
+      - name: local_authority_code
+        description: Local authority at the time of the snapshot. Foreign key to local_authority.
+      - name: business_type_id
+        description: FSA business type at the time of the snapshot. Foreign key to business_type.
+      - name: rating_value
+        description: The FHRS rating at the snapshot, 0 to 5. Foreign key to rating.
+        data_tests:
+          - not_null
+          - relationships: {arguments: {to: ref('rating'), field: rating_value}}
+      - name: rating_date
+        description: Date of the inspection behind the rating at the snapshot.
+      - name: hygiene_score
+        description: Inspector's hygiene score at the snapshot. Lower is better.
+      - name: structural_score
+        description: Inspector's structural score at the snapshot. Lower is better.
+      - name: confidence_in_management_score
+        description: Inspector's confidence in management score at the snapshot. Lower is better.
+      - name: new_rating_pending
+        description: True when a re-inspection is awaiting publication at the snapshot.
+      - name: rating_count
+        description: Constant 1 on every row. Sum it to count rated establishments in a snapshot.
+
+  # ----------------------------------------------------------- dimensions
+  - name: establishment
+    description: >
+      One row per food business in the current silver load, with name, address, location and the
+      cuisine inferred by matching to Overture Maps. Includes establishments that have no row in
+      the facts (unrated or exempt), because a dimension may hold members without facts.
+    columns:
+      - name: fhrs_id
+        description: FSA's unique establishment identifier (FHRSID). Primary key.
+        data_tests: [unique, not_null]
+      - name: business_name
+        description: Trading name of the business.
+      - name: address_line_1
+        description: First line of the business address.
+      - name: address_line_2
+        description: Second line of the business address, where provided.
+      - name: address_line_3
+        description: Third line of the business address, where provided.
+      - name: address_line_4
+        description: Fourth line of the business address, where provided.
+      - name: post_code
+        description: Postcode of the business.
+      - name: latitude
+        description: Latitude in decimal degrees (WGS84). Null where the FSA holds no coordinates.
+      - name: longitude
+        description: Longitude in decimal degrees (WGS84). Null where the FSA holds no coordinates.
+      - name: cuisine
+        description: Cuisine of the business, from the matched Overture category (Chinese, Indian, Pizza and so on). Other means matched but not one of the tracked cuisines. Unknown means no match and no Chinese-sounding name.
+        data_tests: [not_null]
+      - name: cuisine_confidence
+        description: >
+          How sure we are of the cuisine. high = same name within 60 metres. medium = close name nearby,
+          or a strong name match on postcode. low = weaker match. name_only = no match, but the name sounds
+          Chinese (Wok, Dragon, Peking). unmatched = no match and no clue.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['high', 'medium', 'low', 'name_only', 'unmatched']
+      - name: cuisine_match_method
+        description: How the Overture match was made, geo (location and name), postcode, name_only or none.
+      - name: overture_category
+        description: Primary Overture category of the matched place (for example chinese_restaurant). Null when unmatched.
+      - name: overture_name
+        description: Name of the matched Overture place. Null when unmatched.
+      - name: match_name_similarity
+        description: Jaro-Winkler similarity between the FSA name and the Overture name, 0 to 1.
+      - name: match_distance_m
+        description: Distance in metres between the FSA and Overture locations. Null for postcode matches.
+
+  - name: business_type
+    description: FSA business types, for example Restaurant/Cafe/Canteen and Takeaway/sandwich shop.
+    columns:
+      - name: business_type_id
+        description: FSA business type identifier. Primary key.
+        data_tests: [unique, not_null]
+      - name: business_type_name
+        description: Name of the business type.
+
+  - name: local_authority
+    description: >
+      One row per local authority, with its region flattened in (no separate region dimension).
+      Built from the FSA authorities lookup joined to the regions lookup on region name.
+    columns:
+      - name: local_authority_code
+        description: FSA local authority code (LocalAuthorityIdCode). Primary key, matches the code on each establishment.
+        data_tests: [unique, not_null]
+      - name: local_authority_id
+        description: FSA numeric identifier for the local authority.
+      - name: local_authority_name
+        description: Name of the local authority.
+      - name: region_name
+        description: Name of the region the authority belongs to.
+      - name: region_code
+        description: FSA code for the region. Null if the region name has no match in the regions lookup.
+
+  - name: rating
+    description: >
+      The FHRS rating scale, 0 to 5 (English labels). One row per rating value. Exempt and Awaiting
+      statuses are not included because the facts exclude unscored establishments.
+    columns:
+      - name: rating_value
+        description: Rating as an integer, 0 to 5. Primary key, matches establishment_rating.rating_value.
+        data_tests:
+          - unique
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1, 2, 3, 4, 5]
+      - name: rating_sort
+        description: The rating as an integer, for sorting and numeric aggregation.
+      - name: rating_label
+        description: Display label for the rating from the FSA ratings lookup.
+
+  - name: date
+    description: >
+      Calendar dimension. A contiguous series of days from 1 January of the earliest rating or snapshot
+      year to 31 December of the latest, with no gaps and no unknown member. Built with plain SQL, no packages.
+    columns:
+      - name: date
+        description: The calendar date. Primary key, joined to rating_date and snapshot_date on the facts.
+        data_tests: [unique, not_null]
+      - name: year
+        description: Calendar year.
+      - name: quarter
+        description: Calendar quarter, 1 to 4.
+      - name: month
+        description: Month number, 1 to 12.
+      - name: month_name
+        description: Month name in English (for example, January).
+      - name: day_of_month
+        description: Day of the month, 1 to 31.
+      - name: day_name
+        description: Day of the week in English (for example, Monday).
+      - name: year_month
+        description: Year and month as text in yyyy-MM format, handy for sorting and grouping.
+
+  # --------------------------------------------------- serving tables (Dive)
+  - name: chinese_food_businesses
+    description: Serving table for the Dive. One row per rated Chinese restaurant or takeaway, flattened from the star schema.
+    columns:
+      - name: FHRSID
+        data_tests: [unique, not_null]
+      - name: hygiene_rating
+        data_tests: [not_null]
+  - name: cuisine_ratings
+    description: Serving table for the face-off chapter. Average rating by cuisine for confidently matched places.
+    columns:
+      - name: cuisine
+        data_tests: [unique, not_null]
+  - name: name_stats
+    description: Serving table for the leaders chapter. Chinese business names shared by five or more places.
+    columns:
+      - name: name_key
+        data_tests: [unique, not_null]
+  - name: rating_snapshots
+    description: Serving table for the trend chapter. Chinese businesses, one row per business per snapshot.

@@ -1,0 +1,27 @@
+schemaVersion: 1
+name: crispy-duck
+title: Crispy Duck vs Crusty Duck
+description: Hygiene ratings for Chinese restaurants and takeaways in England and Wales, built on a MotherDuck DuckLake medallion.
+
+resources:
+  dives:
+    crispy_duck:
+      title: Crispy Duck vs Crusty Duck
+      source: src/dive.tsx
+      description: "A guided tour of hygiene ratings for Chinese restaurants and takeaways in England and Wales: map, cuisine face-off, leaders, local search and trend."
+      status: draft
+      # Not deployed until the first Actions run has created the crispy_duck_gold share.
+      # Then replace the placeholder with the URL that run logs (md:_share/crispy_duck_lake/<id>),
+      # set deploy: true and status: ready.
+      deploy: false
+      requiredResources:
+        - url: md:_share/crispy_duck_lake/REPLACE_WITH_SHARE_ID
+          alias: crispy_duck
+      grants:
+        organization: true
+      targets:
+        preview:
+          title: Crispy Duck vs Crusty Duck:${target.branch} (Preview)
+          status: draft
+          grants:
+            organization: false

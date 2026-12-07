@@ -1,7 +1,7 @@
 schemaVersion: 1
 requiredCliVersion: ">=0.4.0"
 repository:
-  name: motherduck-blueprints
+  name: crispy-duck-or-crusty-duck
 
 include:
   - flights/**/blueprint.yml

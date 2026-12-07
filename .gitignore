@@ -21,3 +21,13 @@ __pycache__/
 .release-notes.md
 .DS_Store
 *.log
+
+# crispy duck pipeline
+*.duckdb
+*.duckdb.wal
+pipeline/gold/target/
+pipeline/gold/logs/
+pipeline/gold/dbt_packages/
+.dlt/secrets.toml
+.env.*
+executed/

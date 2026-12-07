@@ -1,123 +1,108 @@
-# Your MotherDuck project
+<p align="center">
+  <img src="docs/brand/logo-purple.svg" alt="Greyskull Analytics" width="360">
+</p>
 
-This repository uses MotherDuck Blueprints to deploy your data pipelines and dashboards.
+<h1 align="center">Crispy Duck or Crusty Duck</h1>
 
-**Open a pull request → try a preview → merge to deploy production.**
+<p align="center">
+  How clean is your Chinese? Food hygiene ratings for Chinese restaurants and takeaways in England and Wales,<br>
+  built end to end on MotherDuck with public data.
+</p>
 
-If you are viewing the original template, [create your own repository first](https://github.com/motherduckdb/blueprints-template/generate).
+<p align="center">
+  <img alt="MotherDuck" src="https://img.shields.io/badge/MotherDuck-DuckLake-5F00C5">
+  <img alt="dlt" src="https://img.shields.io/badge/bronze-dlt-2272B4">
+  <img alt="papermill" src="https://img.shields.io/badge/silver-papermill-117865">
+  <img alt="dbt" src="https://img.shields.io/badge/gold-dbt-F2C811">
+</p>
 
-## How it works
+## What it does
 
-```mermaid
-flowchart LR
-  subgraph repo["Your GitHub repository"]
-    pkg["Packages<br/>blueprint.yml + source"]
-  end
-  subgraph actions["GitHub Actions"]
-    pr["Pull request<br/>validate, plan, deploy preview"]
-    merge["Merge to main<br/>plan, deploy, verify"]
-    close["Pull request closed<br/>clean up preview"]
-  end
-  subgraph md["MotherDuck"]
-    preview["Preview resources<br/>named after the branch"]
-    prod["Production<br/>Flights, shares, Dives, Guides"]
-  end
-  pkg --> pr --> preview
-  pkg --> merge --> prod
-  close -->|removes| preview
+The Food Standards Agency publishes hygiene ratings but does not say what food a business serves. I take the
+cuisine from Overture Maps Places by matching the two on location and name. Everything lives in one
+MotherDuck-managed DuckLake database (`crispy_duck_lake`) and a Dive sits on top.
+
+## Architecture
+
+![Architecture: FSA and Overture feed a monthly GitHub Actions run that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
+
+| Layer | Tool | Where |
+|---|---|---|
+| Bronze | dlt, append only. FSA ratings API and Overture Maps Places | [pipeline/bronze/](pipeline/bronze/) |
+| Silver | Jupyter notebook run with papermill. Cleans, types and matches | [pipeline/silver/](pipeline/silver/) |
+| Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `gold` | [pipeline/gold/](pipeline/gold/) |
+| Serving | A Dive deployed with MotherDuck Blueprints | [dives/crispy-duck/](dives/crispy-duck/) |
+
+Settings, including the matching thresholds and cuisine mapping, are in [pipeline/config.yml](pipeline/config.yml).
+
+## Data flow
+
+### 1. Sources to silver
+
+Bronze never updates or deletes, so every monthly run stays there as a point in time. That history is what powers the trend.
+
+![Sources to silver: FSA and Overture are appended to bronze, then cleaned into silver and combined into establishment_cuisine](docs/diagrams/02-sources-to-silver.png)
+
+### 2. Giving each business a cuisine
+
+Every business gets a cuisine and a confidence tier, so you can see how much to trust it.
+
+![Cuisine matching: geo match, or postcode match without coordinates, then a name check for unmatched businesses](docs/diagrams/03-cuisine-matching.png)
+
+### 3. Silver to the Dive
+
+![Silver to the Dive: two facts sharing dimensions, four serving tables, then the share and the Dive](docs/diagrams/04-silver-to-dive.png)
+
+## Schedule
+
+[crispy_duck_monthly.yaml](.github/workflows/crispy_duck_monthly.yaml) runs at 06:00 UTC on the 1st of each
+month and on demand. Overture is checked every month and only loaded when a new release exists. A keep-alive
+job stops GitHub disabling the schedule on a quiet public repo.
+
+## Run it locally on synthetic data
+
+No network and no token needed:
+
+```
+pip install -r pipeline/requirements.txt
+python pipeline/tests/e2e_local.py --with-dbt
 ```
 
-A package is a directory with a `blueprint.yml` and the source it deploys: a Flight (scheduled Python), the share it publishes, a Dive (dashboard), a Guide (context for agents), or a role. A pull request deploys a private copy of the changed packages and everything they need, so reviewers open a working dashboard on real data. Merging deploys the same code to production.
+CI runs the same test on pull requests without any secrets.
 
-## Already using MotherDuck?
+## First run on MotherDuck
 
-In your repository created from the template, with Python 3.10+ and Git installed, export your existing Flights, Dives, and Guides into code before enabling deployment:
+1. Create the `motherduck-production` GitHub environment and add `MOTHERDUCK_TOKEN`.
+2. Run **Crispy Duck monthly refresh** manually. The log prints the share URL.
+3. Put that URL in [dives/crispy-duck/blueprint.yml](dives/crispy-duck/blueprint.yml), set `deploy: true` and `status: ready`, then push.
 
-```bash
-make install-deploy
-motherduck login
-motherduck status
-make export
-make validate
-```
+The dlt and dbt writes to DuckLake on MotherDuck have only been tested locally so far. Expect to fix small things on the first real run.
 
-`make install-deploy` installs the supported MotherDuck CLI. Open a new terminal if `motherduck` is not yet on your PATH. Use the account that owns the resources, or provide its `MOTHERDUCK_TOKEN` through your secret manager instead of logging in. Only a Flight's creator can update it, so check [ownership](docs/adopt-existing-resources.md#1-use-the-current-tooling-and-intended-identity) before letting CI deploy exported Flights.
+## Secrets
 
-`make export` writes all visible resources of these three types as disabled, UUID-bound packages. It preserves source and settings and makes no remote changes. Review the files and remove any unwanted starter packages before opening a deployment PR. Follow [adopt existing resources](docs/adopt-existing-resources.md) to check ownership, schedules, and dependencies before enabling them.
+This repo is public. The only secret is `MOTHERDUCK_TOKEN`, stored on the `motherduck-production` environment
+and never in the repo. Use a dedicated service account, add required reviewers to the environment and set
+"Require approval for outside contributors". `.env` files are git-ignored and the code never prints the token.
 
-Agents: read [the operating guide](AGENTS.md) for the workflow, constraints, and adoption limits.
+## Maintenance
 
-## Deploy the example
+Scripts in [scripts/maintenance/](scripts/maintenance/), all needing `MOTHERDUCK_TOKEN`:
+`bronze_health_check.py`, `full_refresh_silver.py`, `archive_old_bronze.py`, `backup_database.py` and
+`reset_schemas.py` (destructive, needs `--yes`).
 
-You need:
+## Blueprints
 
-- A [MotherDuck service account](https://motherduck.com/docs/key-tasks/service-accounts-guide/create-and-configure-service-accounts/) with a read/write token.
-- Admin access to your GitHub repository. Private repositories need GitHub Pro, Team, or Enterprise for Environments.
+The repo started from MotherDuck's Blueprints template. Its [original README](docs/blueprints-template-readme.md)
+explains previews, deployment and adopting existing resources. The [docs index](docs/README.md) has the rest.
 
-No local installation is required.
+The diagrams are editable: open the `.excalidraw` files in [docs/diagrams/](docs/diagrams/) at [excalidraw.com](https://excalidraw.com).
 
-1. In GitHub, open **Settings → Environments**, create `motherduck-production`, and add your token as an environment secret named `MOTHERDUCK_TOKEN`.
-2. Open [`flights/wikipedia-pageviews-ingest/blueprint.yml`](flights/wikipedia-pageviews-ingest/blueprint.yml), change its `description`, and commit the change to a **new branch**. Open a pull request.
-3. Wait for **Deploy Blueprints** to finish. Its PR comment links to your preview dashboard, backed by public Wikipedia pageview data.
-4. Merge the PR to deploy production. Closing the PR removes its preview resources.
+## Data and licences
 
-The Wikipedia Flight then refreshes daily in production. To remove the starter later, see [remove the example](docs/setup-your-repository.md#remove-the-example).
+- Food hygiene ratings: Food Standards Agency, [open data](https://ratings.food.gov.uk/open-data), Open Government Licence v3.0.
+- Places: [Overture Maps Foundation](https://docs.overturemaps.org/guides/places/), see their licence notes.
+- Blueprints tooling: MotherDuck, Apache-2.0.
 
-If the environment requires approval, approve the deployment in GitHub Actions. Fork pull requests validate but do not deploy.
+---
 
-The default setup uses the same service account for previews and production. For separate credentials and release-based production deployment, [add staging](docs/setup-your-repository.md#add-staging-optional).
-
-## Make it yours
-
-You normally edit only `motherduck.yml`, package manifests, and their source files. Deployment, cleanup, and upgrade checks run through versioned workflows maintained by Blueprints. Use `make upgrade` to update the tooling together. Optional roots such as `guides/`, `roles/`, and `projects/` appear when you create those packages; you do not need every resource type.
-
-Each `blueprint.yml` describes what to deploy; the source files beside it contain your code. Start by editing the Wikipedia example:
-
-- [Flight](flights/wikipedia-pageviews-ingest/): Python that loads data and publishes a share.
-- [Dive](dives/wikipedia-pageviews/): the dashboard that reads that share.
-
-Wikipedia is the only active starter. The [examples](docs/examples/README.md) cover the most common next steps and stay outside deployment discovery until you copy one into a package root:
-
-- [Pageviews weekly trends](examples/pageviews-weekly-trends/README.md): build reporting tables with SQL and put a dashboard on them.
-- [Data freshness monitor](examples/data-freshness-monitor/README.md): check hourly that tables are fresh, and fail or alert when they are not.
-- [Pageviews Guide](examples/pageviews-guide/README.md): give agents and analysts the context to query a dataset correctly.
-- [NCS field recovery](docs/examples/ncs-field-recovery.md): one project that ships a pipeline, share, and dashboard together.
-
-For local checks, install Python 3.10+ and Git, then run:
-
-```bash
-make validate
-```
-
-To build the example dashboard locally, also install Node.js 22+:
-
-```bash
-make setup
-make preview-smoke wikipedia-pageviews
-```
-
-These checks do not need a MotherDuck token. A preview build checks the dashboard; it does not open a live preview.
-
-Create your own data pipeline and dashboard with:
-
-```bash
-make new-project revenue
-make validate
-```
-
-The command prints the files it wrote and the next steps. Edit the generated files in `projects/revenue/`, then open a pull request. `make help` lists every command by task.
-
-Ask your Claude, ChatGPT, or Codex agent: **"Initialize or update this repository's MotherDuck Guides. Follow `docs/guides-as-code.md`."** The agent reads the source and writes Markdown that explains the data and workflows. `make guides` gathers context, and `make guides DBT="/path/to/dbt-project"` adds dbt YAML documentation and relationship hints. See [the agent workflow](docs/guides-as-code.md).
-
-Run **Actions → Prepare Guide context** to collect context in CI, with an optional dbt path. Download the `guide-context` artifact or pass it to your existing agent runner. See [Guide CI integration](docs/github-action.md#prepare-guides-in-ci).
-
-## More help
-
-- [Documentation index](docs/README.md): find the page for a task or an error
-- [Examples](docs/examples/README.md): working packages for ingestion, transformation, monitoring, and Guides
-- [Setup and troubleshooting](docs/setup-your-repository.md)
-- [Blueprint fields and options](docs/blueprint-yml-reference.md)
-- [GitHub Action inputs](docs/github-action.md)
-- [Adapt names, environments, and branches](docs/repository-reference.md#adapt-the-defaults-to-your-organization)
-- [Use with the MotherDuck Terraform provider](docs/use-with-terraform.md)
-- [Guides as code](docs/guides-as-code.md) · [Repository reference](docs/repository-reference.md) · [Upgrades](docs/tooling-and-schema-versioning.md) · [Breaking changes](docs/breaking-changes.md)
+Built by Johnny Winter at [Greyskull Analytics](https://greyskullanalytics.com). If you want your own data tidied up like this, get in touch.

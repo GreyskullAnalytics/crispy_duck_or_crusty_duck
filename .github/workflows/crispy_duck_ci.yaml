@@ -1,0 +1,25 @@
+name: Crispy Duck CI
+
+# No secrets: runs the pipeline end to end on synthetic data.
+on:
+  pull_request:
+    paths: ["pipeline/**", "scripts/**", ".github/workflows/crispy_duck_*.yaml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+      - run: pip install -r pipeline/requirements.txt
+      - run: python -m ipykernel install --user --name python3
+      - run: python pipeline/tests/e2e_local.py --with-dbt

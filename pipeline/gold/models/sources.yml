@@ -1,0 +1,14 @@
+version: 2
+sources:
+  - name: silver
+    description: Typed, cleaned tables built by the silver notebook (pipeline/silver).
+    database: "{{ target.database }}"
+    schema: silver
+    tables:
+      - name: establishments
+      - name: establishment_snapshot
+      - name: establishment_cuisine
+      - name: authorities
+      - name: business_types
+      - name: ratings
+      - name: regions
