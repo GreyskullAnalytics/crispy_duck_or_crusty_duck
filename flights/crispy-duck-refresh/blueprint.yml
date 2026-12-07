@@ -30,8 +30,12 @@ resources:
       source: src/flight.py
       requirements: src/requirements.txt
       # No scheduleCron: the Lite plan cannot schedule Flights, so GitHub Actions starts it.
-      maxRuntimeSec: 7200
-      runOnDeploy: false
+      # Under the deploy job's 120 minute limit, which waits for this run.
+      maxRuntimeSec: 5400
+      # First deploy only: the run creates the share the Dive needs. Set to false once it exists,
+      # or every change to this package runs the whole pipeline.
+      runOnDeploy: true
+      waitForRun: success
       secrets: []
       config:
         FULL_REFRESH_SILVER: "false"
