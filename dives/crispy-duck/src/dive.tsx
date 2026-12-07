@@ -4,7 +4,7 @@ import * as d3 from 'd3';
 import { Bar, BarChart, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 export const REQUIRED_DATABASES = [
-	{ type: 'database', path: 'md:crispy_duck', alias: 'crispy_duck' },
+	{ type: 'database', path: 'md:crispy_duck_public', alias: 'crispy_duck_gold' },
 ];
 
 // Greyskull palette
@@ -28,10 +28,10 @@ const SOURCES: [string, string][] = [
 
 const N = (v: unknown): number => (v == null ? 0 : Number(v));
 const esc = (s: string) => s.replace(/'/g, "''").replace(/[%_\\]/g, '');
-const T = '"crispy_duck"."serving"."chinese_food_businesses"';
-const CUISINE = '"crispy_duck"."serving"."cuisine_ratings"';
-const NAMES = '"crispy_duck"."serving"."name_stats"';
-const SNAP = '"crispy_duck"."serving"."rating_snapshots"';
+const T = '"crispy_duck_gold"."serving"."chinese_food_businesses"';
+const CUISINE = '"crispy_duck_gold"."serving"."cuisine_ratings"';
+const NAMES = '"crispy_duck_gold"."serving"."name_stats"';
+const SNAP = '"crispy_duck_gold"."serving"."rating_snapshots"';
 
 const TIERS: Record<string, string[]> = {
 	'All': ['high', 'medium', 'low', 'name_only'],

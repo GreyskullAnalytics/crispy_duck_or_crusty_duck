@@ -17,7 +17,7 @@ resources:
       status: ready
       requiredResources:
         - input: gold
-          alias: crispy_duck
+          alias: crispy_duck_gold
       grants:
         organization: true
       targets:
