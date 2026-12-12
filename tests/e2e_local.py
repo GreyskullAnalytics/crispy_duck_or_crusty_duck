@@ -18,6 +18,7 @@ import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
 PIPELINE = ROOT / "flights" / "crispy-duck-refresh" / "src"
+INGEST = ROOT / "flights" / "crispy-duck-ingest" / "src"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 
@@ -27,6 +28,22 @@ def sh(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> None:
     if result.returncode:
         print(result.stdout[-4000:], result.stderr[-4000:])
         raise SystemExit(f"FAILED: {' '.join(cmd)}")
+
+
+# Runs both ingest Flights' load() against a local file and the fake sources.
+RUN_INGEST = """
+import sys, dlt, ingest_fhrs, ingest_overture
+db, ingest_fhrs.API_URL, ingest_overture.OVERTURE_URL, ingest_overture.RELEASE = sys.argv[1:]
+destination = dlt.destinations.duckdb(db)
+ingest_fhrs.load(destination)
+ingest_overture.load(destination)
+ingest_overture.load(destination)  # same release again: must load nothing
+"""
+
+
+def ingest(env: dict[str, str], db: Path, api: str, overture: Path, release: str) -> None:
+    sh([sys.executable, "-c", RUN_INGEST, str(db), api, str(overture), release],
+       dict(env, PYTHONPATH=str(INGEST)))
 
 
 def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False) -> None:
@@ -57,15 +74,13 @@ def main() -> None:
     base_env = dict(
         os.environ,
         CRISPY_DUCK_LOCAL_DB=str(db),
-        OVERTURE_BASE=str(ov),
+        motherduck_token="not-a-token",  # nothing here may reach MotherDuck
         DLT_DATA_DIR=str(tmp / "dlt"),
     )
-    py = sys.executable
-
     # Month 1
     server, url = fixtures.start_api(1)
-    env = dict(base_env, FHRS_API_BASE=url, OVERTURE_RELEASE="2026-11-18.0")
-    sh([py, str(PIPELINE / "bronze" / "run.py")], env)
+    env = base_env
+    ingest(env, db, url, ov, "2026-11-18.0")
     silver(env, tmp, "m1")
     server.shutdown()
 
@@ -79,8 +94,8 @@ def main() -> None:
 
     # Month 2: re-rated businesses and a new Overture release
     server, url = fixtures.start_api(2)
-    env = dict(base_env, FHRS_API_BASE=url, OVERTURE_RELEASE="2026-12-17.0")
-    sh([py, str(PIPELINE / "bronze" / "run.py")], env)
+    env = base_env
+    ingest(env, db, url, ov, "2026-12-17.0")
     silver(env, tmp, "m2")
     server.shutdown()
 
@@ -89,6 +104,7 @@ def main() -> None:
     assert snaps2 == 2, snaps2
     assert con.execute("select count(*) from bronze.fhrs_establishment").fetchone()[0] == 241, "bronze must append"
     assert con.execute("select count(distinct release) from bronze.overture_places").fetchone()[0] == 2
+    assert con.execute("select count(*) = count(distinct (release, id)) from bronze.overture_places").fetchone()[0]
     assert con.execute("select max(release) from silver.overture_places").fetchone()[0] == "2026-12-17.0"
     assert con.execute("select count(*) from silver.establishments where post_code like 'BT%'").fetchone()[0] == 0
     chinese = con.execute("select count(*) from silver.establishment_cuisine where cuisine = 'Chinese'").fetchone()[0]

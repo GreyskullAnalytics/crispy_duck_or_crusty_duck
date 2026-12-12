@@ -19,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
-          cache-dependency-path: flights/crispy-duck-refresh/src/requirements.txt
-      - run: pip install -r flights/crispy-duck-refresh/src/requirements.txt
+          cache-dependency-path: flights/crispy-duck-*/src/requirements.txt
+      - run: pip install -r flights/crispy-duck-ingest/src/requirements.txt -r flights/crispy-duck-refresh/src/requirements.txt
       - run: python -m ipykernel install --user --name python3
       - run: python tests/e2e_local.py --with-dbt

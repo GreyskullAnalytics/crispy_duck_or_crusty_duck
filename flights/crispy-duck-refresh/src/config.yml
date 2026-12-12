@@ -11,38 +11,7 @@ schemas:
   silver: silver
   serving: serving
 
-# Food Standards Agency Food Hygiene Rating Scheme (FHRS), loaded from the FSA REST API.
-fhrs:
-  api_base: https://api.ratings.food.gov.uk
-  api_version: "2"
-  # Lookups loaded from the API on every run. Key is the table suffix in bronze
-  # (bronze.fhrs_<key>), value is the endpoint and the key of the list in the reply.
-  lookups:
-    authorities: {path: Authorities, key: authorities}
-    business_types: {path: BusinessTypes/basic, key: businessTypes}
-    ratings: {path: Ratings, key: ratings}
-    regions: {path: Regions/basic, key: regions}
-    scheme_types: {path: SchemeTypes, key: schemeTypes}
-  # FHRS covers England, Wales and Northern Ireland. Silver drops BT postcodes.
-  scheme_type_key: FHRS
-  # 1 = Restaurant/Cafe/Canteen, 7844 = Takeaway/sandwich shop.
-  business_type_ids: [1, 7844]
-  page_size: 5000
-  # Set to a small number for a quick dry run (first N pages per business type).
-  max_pages: null
-
-# Overture Maps Places.
-overture:
-  # "latest" resolves the newest published release at run time. Pin a release
-  # (for example 2026-11-18.0) for a reproducible run.
-  release: latest
-  stac_catalog: https://stac.overturemaps.org/catalog.json
-  s3_base: s3://overturemaps-us-west-2/release
-  country: GB
-  # Keep places whose category hierarchy starts in one of these roots
-  # (food_and_drink in the current taxonomy, eat_and_drink in the older one).
-  # Matching to FHRS happens in silver.
-  category_roots: [food_and_drink, eat_and_drink]
+# Source settings live at the top of the ingest Flights (flights/crispy-duck-ingest/src/).
 
 # Silver cleaning rules.
 silver:

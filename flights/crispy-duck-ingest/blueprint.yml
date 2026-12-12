@@ -1,0 +1,33 @@
+schemaVersion: 1
+name: crispy-duck-ingest
+title: Crispy Duck ingest
+description: Two dlt Flights that append FSA ratings and Overture places to bronze. Written as a beginner tutorial.
+
+resources:
+  flights:
+    fhrs:
+      name: crispy-duck-ingest-fhrs
+      source: src/ingest_fhrs.py
+      requirements: src/requirements.txt
+      maxRuntimeSec: 3600
+      # A deploy never loads data. The monthly workflow runs the Flight.
+      runOnDeploy: false
+      secrets: []
+      targets:
+        preview:
+          name: crispy-duck-ingest-fhrs:${target.branch} (Preview)
+          deploy: false
+
+    overture:
+      name: crispy-duck-ingest-overture
+      source: src/ingest_overture.py
+      requirements: src/requirements.txt
+      maxRuntimeSec: 3600
+      runOnDeploy: false
+      secrets: []
+      config:
+        FORCE_OVERTURE: "false"
+      targets:
+        preview:
+          name: crispy-duck-ingest-overture:${target.branch} (Preview)
+          deploy: false

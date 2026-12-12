@@ -1,4 +1,4 @@
-"""Crispy Duck refresh: bronze, silver, gold, share.
+"""Crispy Duck refresh: silver, gold, share. Bronze is loaded by the crispy-duck-ingest Flights.
 
 A Flight is a single file, so it clones this public repo and runs the pipeline from it.
 MotherDuck supplies MOTHERDUCK_TOKEN. Config values come from whoever starts the run,
@@ -31,8 +31,6 @@ def main() -> None:
         print("running:", " ".join(cmd), flush=True)
         subprocess.run(cmd, cwd=cwd, env=env, check=True)
 
-    force = ["--force-overture"] if flag("FORCE_OVERTURE") else []
-    step(sys.executable, "bronze/run.py", *force)
     step("papermill", "silver_fhrs_overture.ipynb", "/tmp/silver_executed.ipynb",
          "-p", "full_refresh", str(flag("FULL_REFRESH_SILVER")), "--log-output",
          cwd=src / "silver")

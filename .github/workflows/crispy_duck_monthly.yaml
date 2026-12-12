@@ -24,7 +24,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 180
     environment: motherduck-production
     env:
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
@@ -36,7 +36,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install duckdb==2.0.1
-      # The work happens in the crispy-duck-refresh Flight on MotherDuck. This only starts and watches it.
+      # The work happens in Flights on MotherDuck. This only starts and watches them.
       - run: python scripts/trigger_flight.py
 
   keep-alive:

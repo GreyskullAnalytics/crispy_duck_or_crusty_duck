@@ -32,13 +32,6 @@ def load_config() -> dict[str, Any]:
     with open(CONFIG_PATH, encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
     cfg["database"] = os.environ.get("MOTHERDUCK_DATABASE", cfg["database"])
-    # Test hooks: point the loaders at local fixtures instead of the live sources.
-    cfg["fhrs"]["api_base"] = os.environ.get("FHRS_API_BASE", cfg["fhrs"]["api_base"])
-    cfg["overture"]["s3_base"] = os.environ.get("OVERTURE_BASE", cfg["overture"]["s3_base"])
-    cfg["overture"]["release"] = os.environ.get("OVERTURE_RELEASE", cfg["overture"]["release"])
-    cfg["overture"]["stac_catalog"] = os.environ.get(
-        "OVERTURE_STAC", cfg["overture"]["stac_catalog"]
-    )
     return cfg
 
 
@@ -87,14 +80,3 @@ def connect(cfg: dict[str, Any]) -> duckdb.DuckDBPyConnection:
         return duckdb.connect(LOCAL_DB)
     get_token()
     return duckdb.connect(f'md:{cfg["database"]}')
-
-
-def dlt_destination(cfg: dict[str, Any]):
-    """The dlt MotherDuck destination for this project's database."""
-    import dlt
-
-    if LOCAL_DB:
-        return dlt.destinations.duckdb(LOCAL_DB)
-    return dlt.destinations.motherduck(
-        credentials={"database": cfg["database"], "password": get_token()}
-    )

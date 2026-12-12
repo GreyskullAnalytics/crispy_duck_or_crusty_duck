@@ -1,7 +1,7 @@
 schemaVersion: 1
 name: crispy-duck-refresh
 title: Crispy Duck refresh
-description: Loads FSA ratings and Overture places, builds silver and gold in DuckLake and publishes the share.
+description: Builds silver and gold in DuckLake from bronze and publishes the share.
 
 outputs:
   gold:
@@ -37,7 +37,6 @@ resources:
       secrets: []
       config:
         FULL_REFRESH_SILVER: "false"
-        FORCE_OVERTURE: "false"
       targets:
         preview:
           name: crispy-duck-refresh:${target.branch} (Preview)
