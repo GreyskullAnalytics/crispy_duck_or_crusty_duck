@@ -6,6 +6,7 @@
 # Override with MOTHERDUCK_DATABASE (the dev database is crispy_duck_dev). A new name on purpose: the older crispy_duck database is not a DuckLake database.
 database: crispy_duck_lake
 
+# A schema is a folder of tables inside a database.
 schemas:
   bronze: bronze
   silver: silver
@@ -21,6 +22,7 @@ silver:
 cuisine:
   # cuisine label -> Overture primary categories that count as that cuisine.
   # A matched business whose category is not listed here is tagged "Other".
+  # Edit these lists to change what counts as each cuisine.
   categories:
     Chinese:
       - chinese_restaurant
@@ -41,14 +43,21 @@ cuisine:
     Chicken: [chicken_restaurant]
   # Businesses with no Overture match are tagged Chinese (confidence "name_only")
   # when their name matches this pattern. Everything else is "Unknown".
+  # A "regular expression". The | means "or", so this matches a name containing any of the words.
   chinese_name_regex: "wok|dragon|peking|beijing|szechuan|sichuan|canton|chop suey|china|chinese|dim sum|mandarin|great wall|shanghai|hong kong|panda"
 
 # Matching thresholds (see silver/silver_fhrs_overture.ipynb).
 matching:
+  # H3 cuts the map into hexagons. Higher numbers mean smaller hexagons. We only
+  # compare businesses in the same or a neighbouring hexagon, which is far quicker
+  # than comparing every business with every place.
   h3_resolution: 9
+  # Furthest apart, in metres, that two records can be and still match.
   max_distance_m: 120
+  # Name similarity runs from 0 (nothing alike) to 1 (identical).
   min_name_similarity: 0.8
   postcode_min_name_similarity: 0.9
+  # Stricter bars that decide how much to trust a match.
   high: {min_name_similarity: 0.95, max_distance_m: 60}
   medium: {min_name_similarity: 0.88, postcode_min_name_similarity: 0.95}
 

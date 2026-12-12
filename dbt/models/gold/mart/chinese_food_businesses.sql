@@ -1,6 +1,10 @@
+-- A "mart" or serving table: shaped for one consumer, the dashboard, so its
+-- queries stay short. It joins the fact back to its dimensions.
+
 -- Serving table for the Dive: every rated Chinese restaurant or takeaway, one row each.
 -- Built from the star schema. Column names are kept as the Dive expects them.
 select
+    -- Names in "quotes" keep their capitals, which the Dive expects.
     e.fhrs_id                              as "FHRSID",
     e.business_name                        as "BusinessName",
     bt.business_type_name                  as "BusinessType",
@@ -18,7 +22,9 @@ select
     e.cuisine_match_method                 as match_method,
     e.cuisine_confidence                   as confidence_tier
 from {{ ref('establishment') }} e
+-- JOIN keeps only businesses with a rating; LEFT JOIN keeps rows even without a match.
 join {{ ref('establishment_rating') }} f on f.fhrs_id = e.fhrs_id
 left join {{ ref('local_authority') }} la on la.local_authority_code = f.local_authority_code
 left join {{ ref('business_type') }} bt on bt.business_type_id = f.business_type_id
+-- Only the Chinese ones.
 where e.cuisine = 'Chinese'

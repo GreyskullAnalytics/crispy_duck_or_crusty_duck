@@ -24,17 +24,29 @@ MotherDuck-managed DuckLake database (`crispy_duck_lake`) and a Dive sits on top
 
 ## Architecture
 
-![Architecture: FSA and Overture feed a monthly Flight run that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
+![Architecture: FSA and Overture feed a monthly set of Flight runs that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
 
 | Layer | Tool | Where |
 |---|---|---|
 | Bronze | dlt, append only. Two Flights, written as a [dlt tutorial](flights/crispy-duck-ingest/src/): FSA ratings API, then Overture Maps Places | [flights/crispy-duck-ingest/](flights/crispy-duck-ingest/) |
 | Silver | Jupyter notebook run with papermill. Cleans, types and matches | [src/silver/](flights/crispy-duck-refresh/src/silver/) |
 | Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `serving` | [dbt/](dbt/) |
-| Run | A second step Flight builds silver and gold and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
+| Run | The refresh Flight builds silver and gold and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
 | Serving | A Dive deployed with MotherDuck Blueprints | [dives/crispy-duck/](dives/crispy-duck/) |
 
 Settings, including the matching thresholds and cuisine mapping, are in [config.yml](flights/crispy-duck-refresh/src/config.yml).
+
+## Read it as a tutorial
+
+The code is commented for someone new to these tools. Follow the data in this order:
+
+1. [ingest_fhrs.py](flights/crispy-duck-ingest/src/ingest_fhrs.py), then [ingest_overture.py](flights/crispy-duck-ingest/src/ingest_overture.py): loading raw data with dlt.
+2. [flight.py](flights/crispy-duck-refresh/src/flight.py): how the remaining steps are run.
+3. [The silver notebook](flights/crispy-duck-refresh/src/silver/silver_fhrs_overture.ipynb): cleaning and matching in SQL.
+4. [dbt/](dbt/), starting at [business_type.sql](dbt/models/gold/dim/business_type.sql): building a star schema.
+5. [publish_share.py](flights/crispy-duck-refresh/src/publish_share.py): sharing only the public tables.
+6. [dive.tsx](dives/crispy-duck/src/dive.tsx): the dashboard.
+7. [The manifests](flights/crispy-duck-refresh/blueprint.yml) and [workflows](.github/workflows/crispy_duck_monthly.yaml): deploying and scheduling.
 
 ## Repo layout
 
@@ -44,7 +56,7 @@ flights/crispy-duck-refresh/   silver, gold and share Flight
 dbt/                           gold models
 dives/crispy-duck/             the dashboard
 guides/crispy-duck-guide/      how to query the data, for agents and people
-scripts/                       start the Flight, maintenance
+scripts/                       start the Flights, maintenance
 tests/                         end to end test on synthetic data
 docs/                          diagrams and Blueprints docs
 ```

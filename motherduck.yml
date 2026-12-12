@@ -1,3 +1,7 @@
+# TUTORIAL: the root of the Blueprints project.
+# "include" lists where to look for packages. "targets" are environments: "prod"
+# is the real thing, "preview" is a disposable per-branch copy.
+
 schemaVersion: 1
 requiredCliVersion: ">=0.4.0"
 repository:

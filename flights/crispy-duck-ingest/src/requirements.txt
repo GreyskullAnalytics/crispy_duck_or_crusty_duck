@@ -1,3 +1,6 @@
+# the database engine and MotherDuck client
 duckdb==2.0.1
+# dlt, plus the extras it needs to load into MotherDuck
 dlt[motherduck]==1.31.0
+# Arrow tables, used by the Overture lesson
 pyarrow>=16

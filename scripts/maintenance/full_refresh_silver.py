@@ -3,8 +3,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+# The top folder of the repo, two levels above this file.
 root = Path(__file__).resolve().parents[2]
 subprocess.run([
+    # First rebuild silver from every bronze load, then (below) rebuild gold with dbt.
     "papermill", str(root / "flights/crispy-duck-refresh/src/silver/silver_fhrs_overture.ipynb"),
     str(root / "executed/silver_fhrs_overture.ipynb"), "-p", "full_refresh", "True",
 ], check=True)

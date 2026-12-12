@@ -1,3 +1,6 @@
+# TUTORIAL: an "end to end" test runs the whole pipeline and checks the results.
+# "assert x" stops with an error if x is not true.
+
 """End to end run on synthetic data, no network and no token.
 
     python tests/e2e_local.py
@@ -23,6 +26,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 
 
+# Run a command and, if it fails, print the end of its output.
 def sh(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> None:
     result = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True)
     if result.returncode:
@@ -41,11 +45,13 @@ ingest_overture.load(destination)  # same release again: must load nothing
 """
 
 
+# Run both ingest Flights against the fake sources.
 def ingest(env: dict[str, str], db: Path, api: str, overture: Path, release: str) -> None:
     sh([sys.executable, "-c", RUN_INGEST, str(db), api, str(overture), release],
        dict(env, PYTHONPATH=str(INGEST)))
 
 
+# Run the silver notebook the same way the refresh Flight does.
 def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False) -> None:
     import papermill as pm
 
@@ -66,6 +72,7 @@ def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False
 
 
 def main() -> None:
+    # Everything is written to a new temporary folder.
     tmp = Path(tempfile.mkdtemp(prefix="crispy_e2e_"))
     db = tmp / "e2e.duckdb"
     ov = tmp / "overture"
@@ -77,6 +84,7 @@ def main() -> None:
         motherduck_token="not-a-token",  # nothing here may reach MotherDuck
         DLT_DATA_DIR=str(tmp / "dlt"),
     )
+    # First run: everything is new.
     # Month 1
     server, url = fixtures.start_api(1)
     env = base_env
@@ -113,6 +121,7 @@ def main() -> None:
     con.close()
 
     # A rerun with nothing new must not add snapshots
+    # Incremental processing: nothing new in bronze means nothing added to silver.
     silver(env, tmp, "m2b")
     con = duckdb.connect(str(db), read_only=True)
     assert con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0] == 2
@@ -125,6 +134,7 @@ def main() -> None:
     con.close()
     print("rerun and full refresh ok")
 
+    # Optionally test gold and publishing too.
     if "--with-dbt" in sys.argv:
         dbt_env = dict(base_env, DBT_PROFILES_DIR=str(ROOT / "dbt"))
         sh(["dbt", "build", "--project-dir", str(ROOT / "dbt")], dbt_env, cwd=ROOT / "dbt")

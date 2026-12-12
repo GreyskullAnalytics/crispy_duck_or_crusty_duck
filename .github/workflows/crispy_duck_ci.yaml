@@ -1,3 +1,7 @@
+# TUTORIAL: continuous integration (CI). On every pull request GitHub installs the
+# libraries and runs the whole pipeline on made up data, so mistakes show up before
+# merging. It has no token, so it cannot touch MotherDuck.
+
 name: Crispy Duck CI
 
 # No secrets: runs the pipeline end to end on synthetic data.
@@ -21,5 +25,6 @@ jobs:
           cache: pip
           cache-dependency-path: flights/crispy-duck-*/src/requirements.txt
       - run: pip install -r flights/crispy-duck-ingest/src/requirements.txt -r flights/crispy-duck-refresh/src/requirements.txt
+      # papermill needs a Jupyter "kernel" to run the notebook.
       - run: python -m ipykernel install --user --name python3
       - run: python tests/e2e_local.py --with-dbt

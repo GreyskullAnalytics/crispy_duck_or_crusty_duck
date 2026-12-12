@@ -1,3 +1,7 @@
+# TUTORIAL: the manifest for the dashboard (a MotherDuck "Dive"). "inputs" says it
+# needs the share from crispy-duck-refresh, "requiredResources" attaches that share
+# under the name the code uses, and "grants" says who may open it.
+
 schemaVersion: 1
 name: crispy-duck
 title: Crispy Duck vs Crusty Duck

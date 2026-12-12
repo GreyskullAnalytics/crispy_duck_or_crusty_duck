@@ -1,3 +1,7 @@
+# TUTORIAL: the manifest for a MotherDuck "Guide": notes (guide.md) that people and
+# AI agents read before querying the data. "references" links it to the tables,
+# Flight and Dive it describes.
+
 schemaVersion: 1
 name: crispy-duck-guide
 title: Crispy Duck Guide

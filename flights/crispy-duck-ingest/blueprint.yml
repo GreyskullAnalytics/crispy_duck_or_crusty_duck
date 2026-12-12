@@ -1,3 +1,8 @@
+# TUTORIAL: the manifest for the two ingest Flights. "source" is the file that
+# becomes the Flight, "requirements" the libraries installed first.
+# "${target.branch}" is filled in with the Git branch name. Previews are switched
+# off (deploy: false) so a pull request never loads data.
+
 schemaVersion: 1
 name: crispy-duck-ingest
 title: Crispy Duck ingest

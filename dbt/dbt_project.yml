@@ -1,8 +1,15 @@
+# TUTORIAL: dbt. In dbt each table is a "model": a .sql file holding one SELECT.
+# dbt writes the CREATE TABLE for you, works out the order to build them in, and
+# runs tests. This file is the project's settings.
+
 name: crispy_duck
 version: "1.0.0"
+# Which connection in profiles.yml to use.
 profile: crispy_duck
 model-paths: ["models"]
 macro-paths: ["macros"]
+# Settings by folder. "+materialized: table" stores results as real tables
+# (the alternative is a view). "+schema" says where each folder's tables go.
 models:
   crispy_duck:
     gold:

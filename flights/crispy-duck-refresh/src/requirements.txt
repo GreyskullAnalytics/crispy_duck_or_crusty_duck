@@ -1,7 +1,14 @@
+# Libraries the refresh Flight installs before running.
+# "==" pins an exact version so a run behaves the same next month. ">=" means that version or newer.
+
+# the database engine, and the client that talks to MotherDuck
 duckdb==2.0.1
+# dbt builds the gold tables; dbt-duckdb teaches it to speak DuckDB
 dbt-core==1.12.8
 dbt-duckdb==1.11.1
+# runs the silver notebook; ipykernel and nbformat are what it needs to do so
 papermill==2.7.0
 ipykernel>=6.29
 nbformat>=5.10
+# reads config.yml
 pyyaml>=6
