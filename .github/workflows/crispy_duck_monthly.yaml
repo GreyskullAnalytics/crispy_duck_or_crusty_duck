@@ -1,5 +1,9 @@
+# TUTORIAL: a GitHub Actions workflow. GitHub runs it on a timer or when you press
+# a button. It does not process data itself: it asks MotherDuck to run the Flights.
+
 name: Crispy Duck monthly refresh
 
+# "cron" is minute, hour, day of month, month, weekday. "workflow_dispatch" adds a Run button.
 on:
   schedule:
     - cron: "0 6 1 * *"   # 06:00 UTC on the 1st of each month
@@ -17,6 +21,7 @@ on:
 permissions:
   contents: read
 
+# Never let two refreshes run at once.
 concurrency:
   group: crispy-duck-refresh
   cancel-in-progress: false
@@ -24,7 +29,8 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    timeout-minutes: 130
+    timeout-minutes: 180
+    # The GitHub Environment that holds the token.
     environment: motherduck-production
     env:
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
@@ -36,7 +42,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install duckdb==2.0.1
-      # The work happens in the crispy-duck-refresh Flight on MotherDuck. This only starts and watches it.
+      # The work happens in Flights on MotherDuck. This only starts and watches them.
+      # Run the three Flights in order.
       - run: python scripts/trigger_flight.py
 
   keep-alive:

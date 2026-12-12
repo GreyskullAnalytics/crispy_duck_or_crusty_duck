@@ -1,3 +1,15 @@
+# TUTORIAL: documentation and tests for the models.
+# "description" documents a table or column. "data_tests" are checks that
+# "dbt build" runs; a failing test stops the pipeline:
+#     unique           no value appears twice
+#     not_null         no value is missing
+#     accepted_values  only the listed values occur
+#     relationships    every value exists in another table (a foreign key)
+# "severity: warn" reports a failure without stopping.
+#
+# The layout is a "star schema": fact tables hold measurements (ratings), and
+# dimension tables describe them (which business, where, when).
+
 version: 2
 
 models:

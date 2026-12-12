@@ -8,5 +8,6 @@ select
     s.rating_date,
     e.cuisine_confidence             as confidence_tier
 from {{ ref('establishment_rating_snapshot') }} s
+-- Attach the cuisine from the dimension, so we can keep Chinese businesses only.
 join {{ ref('establishment') }} e on e.fhrs_id = s.fhrs_id
 where e.cuisine = 'Chinese'

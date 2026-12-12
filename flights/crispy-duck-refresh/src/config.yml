@@ -6,43 +6,13 @@
 # Override with MOTHERDUCK_DATABASE (the dev database is crispy_duck_dev). A new name on purpose: the older crispy_duck database is not a DuckLake database.
 database: crispy_duck_lake
 
+# A schema is a folder of tables inside a database.
 schemas:
   bronze: bronze
   silver: silver
   serving: serving
 
-# Food Standards Agency Food Hygiene Rating Scheme (FHRS), loaded from the FSA REST API.
-fhrs:
-  api_base: https://api.ratings.food.gov.uk
-  api_version: "2"
-  # Lookups loaded from the API on every run. Key is the table suffix in bronze
-  # (bronze.fhrs_<key>), value is the endpoint and the key of the list in the reply.
-  lookups:
-    authorities: {path: Authorities, key: authorities}
-    business_types: {path: BusinessTypes/basic, key: businessTypes}
-    ratings: {path: Ratings, key: ratings}
-    regions: {path: Regions/basic, key: regions}
-    scheme_types: {path: SchemeTypes, key: schemeTypes}
-  # FHRS covers England, Wales and Northern Ireland. Silver drops BT postcodes.
-  scheme_type_key: FHRS
-  # 1 = Restaurant/Cafe/Canteen, 7844 = Takeaway/sandwich shop.
-  business_type_ids: [1, 7844]
-  page_size: 5000
-  # Set to a small number for a quick dry run (first N pages per business type).
-  max_pages: null
-
-# Overture Maps Places.
-overture:
-  # "latest" resolves the newest published release at run time. Pin a release
-  # (for example 2026-11-18.0) for a reproducible run.
-  release: latest
-  stac_catalog: https://stac.overturemaps.org/catalog.json
-  s3_base: s3://overturemaps-us-west-2/release
-  country: GB
-  # Keep places whose category hierarchy starts in one of these roots
-  # (food_and_drink in the current taxonomy, eat_and_drink in the older one).
-  # Matching to FHRS happens in silver.
-  category_roots: [food_and_drink, eat_and_drink]
+# Source settings live at the top of the ingest Flights (flights/crispy-duck-ingest/src/).
 
 # Silver cleaning rules.
 silver:
@@ -52,6 +22,7 @@ silver:
 cuisine:
   # cuisine label -> Overture primary categories that count as that cuisine.
   # A matched business whose category is not listed here is tagged "Other".
+  # Edit these lists to change what counts as each cuisine.
   categories:
     Chinese:
       - chinese_restaurant
@@ -72,14 +43,21 @@ cuisine:
     Chicken: [chicken_restaurant]
   # Businesses with no Overture match are tagged Chinese (confidence "name_only")
   # when their name matches this pattern. Everything else is "Unknown".
+  # A "regular expression". The | means "or", so this matches a name containing any of the words.
   chinese_name_regex: "wok|dragon|peking|beijing|szechuan|sichuan|canton|chop suey|china|chinese|dim sum|mandarin|great wall|shanghai|hong kong|panda"
 
 # Matching thresholds (see silver/silver_fhrs_overture.ipynb).
 matching:
+  # H3 cuts the map into hexagons. Higher numbers mean smaller hexagons. We only
+  # compare businesses in the same or a neighbouring hexagon, which is far quicker
+  # than comparing every business with every place.
   h3_resolution: 9
+  # Furthest apart, in metres, that two records can be and still match.
   max_distance_m: 120
+  # Name similarity runs from 0 (nothing alike) to 1 (identical).
   min_name_similarity: 0.8
   postcode_min_name_similarity: 0.9
+  # Stricter bars that decide how much to trust a match.
   high: {min_name_similarity: 0.95, max_distance_m: 60}
   medium: {min_name_similarity: 0.88, postcode_min_name_similarity: 0.95}
 

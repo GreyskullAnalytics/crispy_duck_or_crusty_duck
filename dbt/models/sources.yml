@@ -1,3 +1,6 @@
+# "Sources" are tables dbt reads but does not build: here, the silver tables made
+# by the notebook. Models refer to them with source(), so dbt knows the lineage.
+
 version: 2
 sources:
   - name: silver

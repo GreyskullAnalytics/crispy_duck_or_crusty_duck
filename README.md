@@ -24,26 +24,39 @@ MotherDuck-managed DuckLake database (`crispy_duck_lake`) and a Dive sits on top
 
 ## Architecture
 
-![Architecture: FSA and Overture feed a monthly Flight run that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
+![Architecture: FSA and Overture feed a monthly set of Flight runs that builds a DuckLake database on MotherDuck, shared to a Dive that Blueprints deploys](docs/diagrams/01-architecture.png)
 
 | Layer | Tool | Where |
 |---|---|---|
-| Bronze | dlt, append only. FSA ratings API and Overture Maps Places | [src/bronze/](flights/crispy-duck-refresh/src/bronze/) |
+| Bronze | dlt, append only. Two Flights, written as a [dlt tutorial](flights/crispy-duck-ingest/src/): FSA ratings API, then Overture Maps Places | [flights/crispy-duck-ingest/](flights/crispy-duck-ingest/) |
 | Silver | Jupyter notebook run with papermill. Cleans, types and matches | [src/silver/](flights/crispy-duck-refresh/src/silver/) |
 | Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `serving` | [dbt/](dbt/) |
-| Run | One MotherDuck Flight runs all of the above and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
+| Run | The refresh Flight builds silver and gold and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
 | Serving | A Dive deployed with MotherDuck Blueprints | [dives/crispy-duck/](dives/crispy-duck/) |
 
 Settings, including the matching thresholds and cuisine mapping, are in [config.yml](flights/crispy-duck-refresh/src/config.yml).
 
+## Read it as a tutorial
+
+The code is commented for someone new to these tools. Follow the data in this order:
+
+1. [ingest_fhrs.py](flights/crispy-duck-ingest/src/ingest_fhrs.py), then [ingest_overture.py](flights/crispy-duck-ingest/src/ingest_overture.py): loading raw data with dlt.
+2. [flight.py](flights/crispy-duck-refresh/src/flight.py): how the remaining steps are run.
+3. [The silver notebook](flights/crispy-duck-refresh/src/silver/silver_fhrs_overture.ipynb): cleaning and matching in SQL.
+4. [dbt/](dbt/), starting at [business_type.sql](dbt/models/gold/dim/business_type.sql): building a star schema.
+5. [publish_share.py](flights/crispy-duck-refresh/src/publish_share.py): sharing only the public tables.
+6. [dive.tsx](dives/crispy-duck/src/dive.tsx): the dashboard.
+7. [The manifests](flights/crispy-duck-refresh/blueprint.yml) and [workflows](.github/workflows/crispy_duck_monthly.yaml): deploying and scheduling.
+
 ## Repo layout
 
 ```
-flights/crispy-duck-refresh/   the Flight: blueprint, entry point, bronze and silver
+flights/crispy-duck-ingest/    bronze: two dlt Flights, start here to learn dlt
+flights/crispy-duck-refresh/   silver, gold and share Flight
 dbt/                           gold models
 dives/crispy-duck/             the dashboard
 guides/crispy-duck-guide/      how to query the data, for agents and people
-scripts/                       start the Flight, maintenance
+scripts/                       start the Flights, maintenance
 tests/                         end to end test on synthetic data
 docs/                          diagrams and Blueprints docs
 ```
@@ -69,17 +82,18 @@ Every business gets a cuisine and a confidence tier, so you can see how much to 
 ## Schedule
 
 The Lite plan cannot schedule Flights, so [crispy_duck_monthly.yaml](.github/workflows/crispy_duck_monthly.yaml)
-starts it at 06:00 UTC on the 1st of each month and on demand. The work happens on MotherDuck. The workflow only
-starts the run, waits and prints the log. A keep-alive job stops GitHub disabling the schedule on a quiet public repo.
+starts the Flights in order (FHRS, Overture, refresh) at 06:00 UTC on the 1st of each month and on demand. The work
+happens on MotherDuck. The workflow only starts each run, waits and prints the log. A keep-alive job stops GitHub disabling the schedule on a quiet public repo.
 
-The Flight is a single file, so it clones this repo's `main` branch and runs the code from there.
+A Flight is a single file. Each ingest Flight is that file: the code you read is the code that runs. The refresh
+Flight has a notebook and a dbt project to run, so it clones this repo's `main` branch and runs them from there.
 
 ## Run it locally on synthetic data
 
 No network and no token needed:
 
 ```
-pip install -r flights/crispy-duck-refresh/src/requirements.txt
+pip install -r flights/crispy-duck-ingest/src/requirements.txt -r flights/crispy-duck-refresh/src/requirements.txt
 python tests/e2e_local.py --with-dbt
 ```
 
@@ -87,13 +101,12 @@ CI runs the same test on pull requests without any secrets.
 
 ## Run your own copy on MotherDuck
 
-1. Fork the repo and change `REPO` in [flight.py](flights/crispy-duck-refresh/src/flight.py) to your fork, because the Flight clones it.
+1. Fork the repo and change `REPO` in [flight.py](flights/crispy-duck-refresh/src/flight.py) to your fork, because that Flight clones it.
 2. In [the Dive manifest](dives/crispy-duck/blueprint.yml) delete the `id` under `targets.prod`. It points at my Dive.
-3. In [the Flight manifest](flights/crispy-duck-refresh/blueprint.yml) set `runOnDeploy: true` and add `waitForRun: success`.
-   The first deploy then runs the pipeline and creates the share the Dive and Guide need.
+3. The first run has to create the share the Dive and Guide need. Deploy the two Flight packages first, then run
+   `python scripts/trigger_flight.py` with your token.
 4. Create the `motherduck-production` GitHub environment, add `MOTHERDUCK_TOKEN` and push to `main`.
    The Guide is shared with your organisation, so the token needs an admin.
-5. Once it has succeeded, set `runOnDeploy` back to `false` or every change to the Flight folder reruns everything.
 
 ## Public Dive
 

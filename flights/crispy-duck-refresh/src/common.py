@@ -1,3 +1,7 @@
+# TUTORIAL: small helpers shared by the silver notebook, the share script and the
+# maintenance scripts, so that "read the settings" and "connect to the database"
+# are written once. The ingest Flights do not use this file: a Flight is one file.
+
 """Shared helpers: config loading, MotherDuck connections, logging.
 
 Secrets are read from the environment only. MOTHERDUCK_TOKEN (or the
@@ -15,10 +19,13 @@ from typing import Any
 import duckdb
 import yaml
 
+# __file__ is this file's path, so settings are found wherever you run from.
+# CRISPY_DUCK_CONFIG lets you point at a different settings file.
 PIPELINE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = Path(os.environ.get("CRISPY_DUCK_CONFIG", PIPELINE_DIR / "config.yml"))
 
 
+# A logger is print() with a timestamp, a level (INFO, WARNING) and a name.
 def get_logger(name: str) -> logging.Logger:
     logging.basicConfig(
         level=os.environ.get("LOG_LEVEL", "INFO"),
@@ -29,19 +36,16 @@ def get_logger(name: str) -> logging.Logger:
 
 def load_config() -> dict[str, Any]:
     """Load config.yml and apply environment overrides."""
+    # safe_load turns YAML into dictionaries and lists, and cannot run code.
     with open(CONFIG_PATH, encoding="utf-8") as handle:
         cfg = yaml.safe_load(handle)
+    # An environment variable beats the file, so you can use a dev database without editing it.
     cfg["database"] = os.environ.get("MOTHERDUCK_DATABASE", cfg["database"])
-    # Test hooks: point the loaders at local fixtures instead of the live sources.
-    cfg["fhrs"]["api_base"] = os.environ.get("FHRS_API_BASE", cfg["fhrs"]["api_base"])
-    cfg["overture"]["s3_base"] = os.environ.get("OVERTURE_BASE", cfg["overture"]["s3_base"])
-    cfg["overture"]["release"] = os.environ.get("OVERTURE_RELEASE", cfg["overture"]["release"])
-    cfg["overture"]["stac_catalog"] = os.environ.get(
-        "OVERTURE_STAC", cfg["overture"]["stac_catalog"]
-    )
     return cfg
 
 
+# The token is your MotherDuck password. It comes from the environment only, so
+# it never ends up in the code or in Git.
 def get_token() -> str:
     token = os.environ.get("MOTHERDUCK_TOKEN") or os.environ.get("motherduck_token")
     if not token:
@@ -59,6 +63,7 @@ def get_token() -> str:
 LOCAL_DB = os.environ.get("CRISPY_DUCK_LOCAL_DB")
 
 
+# "IF NOT EXISTS" makes this safe to run every time.
 def ensure_database(cfg: dict[str, Any]) -> None:
     """Create the DuckLake database and schemas if they do not exist."""
     if LOCAL_DB:
@@ -68,6 +73,8 @@ def ensure_database(cfg: dict[str, Any]) -> None:
         con.close()
         return
     get_token()
+    # "md:" with no name connects to MotherDuck itself, which is needed to create a
+    # database. TYPE DUCKLAKE picks the DuckLake table format.
     admin = duckdb.connect("md:")
     try:
         admin.execute(f'CREATE DATABASE IF NOT EXISTS "{cfg["database"]}" (TYPE DUCKLAKE)')
@@ -81,20 +88,10 @@ def ensure_database(cfg: dict[str, Any]) -> None:
         con.close()
 
 
+# "md:<name>" opens that MotherDuck database. A file path opens a local DuckDB file.
 def connect(cfg: dict[str, Any]) -> duckdb.DuckDBPyConnection:
     """Open a connection to the project's MotherDuck database."""
     if LOCAL_DB:
         return duckdb.connect(LOCAL_DB)
     get_token()
     return duckdb.connect(f'md:{cfg["database"]}')
-
-
-def dlt_destination(cfg: dict[str, Any]):
-    """The dlt MotherDuck destination for this project's database."""
-    import dlt
-
-    if LOCAL_DB:
-        return dlt.destinations.duckdb(LOCAL_DB)
-    return dlt.destinations.motherduck(
-        credentials={"database": cfg["database"], "password": get_token()}
-    )

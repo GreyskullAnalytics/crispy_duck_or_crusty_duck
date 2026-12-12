@@ -1,3 +1,6 @@
+# TUTORIAL: an "end to end" test runs the whole pipeline and checks the results.
+# "assert x" stops with an error if x is not true.
+
 """End to end run on synthetic data, no network and no token.
 
     python tests/e2e_local.py
@@ -18,10 +21,12 @@ import duckdb
 
 ROOT = Path(__file__).resolve().parents[1]
 PIPELINE = ROOT / "flights" / "crispy-duck-refresh" / "src"
+INGEST = ROOT / "flights" / "crispy-duck-ingest" / "src"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fixtures  # noqa: E402
 
 
+# Run a command and, if it fails, print the end of its output.
 def sh(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> None:
     result = subprocess.run(cmd, env=env, cwd=cwd, capture_output=True, text=True)
     if result.returncode:
@@ -29,6 +34,24 @@ def sh(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> None:
         raise SystemExit(f"FAILED: {' '.join(cmd)}")
 
 
+# Runs both ingest Flights' load() against a local file and the fake sources.
+RUN_INGEST = """
+import sys, dlt, ingest_fhrs, ingest_overture
+db, ingest_fhrs.API_URL, ingest_overture.OVERTURE_URL, ingest_overture.RELEASE = sys.argv[1:]
+destination = dlt.destinations.duckdb(db)
+ingest_fhrs.load(destination)
+ingest_overture.load(destination)
+ingest_overture.load(destination)  # same release again: must load nothing
+"""
+
+
+# Run both ingest Flights against the fake sources.
+def ingest(env: dict[str, str], db: Path, api: str, overture: Path, release: str) -> None:
+    sh([sys.executable, "-c", RUN_INGEST, str(db), api, str(overture), release],
+       dict(env, PYTHONPATH=str(INGEST)))
+
+
+# Run the silver notebook the same way the refresh Flight does.
 def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False) -> None:
     import papermill as pm
 
@@ -49,6 +72,7 @@ def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False
 
 
 def main() -> None:
+    # Everything is written to a new temporary folder.
     tmp = Path(tempfile.mkdtemp(prefix="crispy_e2e_"))
     db = tmp / "e2e.duckdb"
     ov = tmp / "overture"
@@ -57,15 +81,14 @@ def main() -> None:
     base_env = dict(
         os.environ,
         CRISPY_DUCK_LOCAL_DB=str(db),
-        OVERTURE_BASE=str(ov),
+        motherduck_token="not-a-token",  # nothing here may reach MotherDuck
         DLT_DATA_DIR=str(tmp / "dlt"),
     )
-    py = sys.executable
-
+    # First run: everything is new.
     # Month 1
     server, url = fixtures.start_api(1)
-    env = dict(base_env, FHRS_API_BASE=url, OVERTURE_RELEASE="2026-11-18.0")
-    sh([py, str(PIPELINE / "bronze" / "run.py")], env)
+    env = base_env
+    ingest(env, db, url, ov, "2026-11-18.0")
     silver(env, tmp, "m1")
     server.shutdown()
 
@@ -79,8 +102,8 @@ def main() -> None:
 
     # Month 2: re-rated businesses and a new Overture release
     server, url = fixtures.start_api(2)
-    env = dict(base_env, FHRS_API_BASE=url, OVERTURE_RELEASE="2026-12-17.0")
-    sh([py, str(PIPELINE / "bronze" / "run.py")], env)
+    env = base_env
+    ingest(env, db, url, ov, "2026-12-17.0")
     silver(env, tmp, "m2")
     server.shutdown()
 
@@ -89,6 +112,7 @@ def main() -> None:
     assert snaps2 == 2, snaps2
     assert con.execute("select count(*) from bronze.fhrs_establishment").fetchone()[0] == 241, "bronze must append"
     assert con.execute("select count(distinct release) from bronze.overture_places").fetchone()[0] == 2
+    assert con.execute("select count(*) = count(distinct (release, id)) from bronze.overture_places").fetchone()[0]
     assert con.execute("select max(release) from silver.overture_places").fetchone()[0] == "2026-12-17.0"
     assert con.execute("select count(*) from silver.establishments where post_code like 'BT%'").fetchone()[0] == 0
     chinese = con.execute("select count(*) from silver.establishment_cuisine where cuisine = 'Chinese'").fetchone()[0]
@@ -97,6 +121,7 @@ def main() -> None:
     con.close()
 
     # A rerun with nothing new must not add snapshots
+    # Incremental processing: nothing new in bronze means nothing added to silver.
     silver(env, tmp, "m2b")
     con = duckdb.connect(str(db), read_only=True)
     assert con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0] == 2
@@ -109,6 +134,7 @@ def main() -> None:
     con.close()
     print("rerun and full refresh ok")
 
+    # Optionally test gold and publishing too.
     if "--with-dbt" in sys.argv:
         dbt_env = dict(base_env, DBT_PROFILES_DIR=str(ROOT / "dbt"))
         sh(["dbt", "build", "--project-dir", str(ROOT / "dbt")], dbt_env, cwd=ROOT / "dbt")

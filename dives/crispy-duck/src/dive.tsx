@@ -1,13 +1,25 @@
+// TUTORIAL: a MotherDuck "Dive" is a dashboard written as a React component.
+// React describes the screen as a function of data: when the data changes, React
+// redraws. The HTML-like code is called JSX, and { } inside it runs JavaScript.
+//
+// Reading order: imports, constants (colours, table names), small display pieces,
+// then CrispyDuck() at the bottom half, which holds the state, the SQL queries and
+// the six "chapters" of the story.
+
+// useSQLQuery runs SQL, useExport downloads results, useDiveState remembers choices.
+// d3 does maths for colours and maps; recharts draws charts.
 import { useDiveState, useExport, useSQLQuery } from '@motherduck/react-sql-query';
 import { useState } from 'react';
 import * as d3 from 'd3';
 import { Bar, BarChart, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
+// The share this dashboard reads, and the name the SQL uses for it.
 export const REQUIRED_DATABASES = [
 	{ type: 'database', path: 'md:crispy_duck_public', alias: 'crispy_duck_gold' },
 ];
 
 // Greyskull palette
+// Colours, named once so they are easy to change.
 const C = {
 	purple: '#5f00c5', red: '#ff3621', yellow: '#f2c811', green: '#117865', blue: '#2272b4', mint: '#2ff3d0',
 	ink: '#120d1f', panel: 'rgba(95,0,197,0.14)', line: 'rgba(95,0,197,0.55)', text: '#f4f1fb', muted: '#a79fc0', md: '#0777b3',
@@ -26,13 +38,17 @@ const SOURCES: [string, string][] = [
 	['Source code', REPO],
 ];
 
+// Database values can arrive as other types (or empty), so convert to a number before maths.
 const N = (v: unknown): number => (v == null ? 0 : Number(v));
+// Makes typed text safe to put inside SQL: doubles quotes, removes wildcard characters.
 const esc = (s: string) => s.replace(/'/g, "''").replace(/[%_\\]/g, '');
+// Full table names: "database"."schema"."table".
 const T = '"crispy_duck_gold"."serving"."chinese_food_businesses"';
 const CUISINE = '"crispy_duck_gold"."serving"."cuisine_ratings"';
 const NAMES = '"crispy_duck_gold"."serving"."name_stats"';
 const SNAP = '"crispy_duck_gold"."serving"."rating_snapshots"';
 
+// The "how sure are we" filter: each choice allows a set of confidence levels.
 const TIERS: Record<string, string[]> = {
 	'All': ['high', 'medium', 'low', 'name_only'],
 	'Matched on a map': ['high', 'medium', 'low'],
@@ -45,6 +61,7 @@ const TIER_HELP: Record<string, string> = {
 	'Confident': 'Matched to a Chinese listing and the names are very similar. A few may still be the wrong place next door.',
 	'Very confident': 'Same name, within 60 metres of the map listing. Smallest sample, most certain.',
 };
+// Logo artwork as SVG drawing instructions. Nothing to learn here.
 const SKULL = 'M191,506 C188,505 179,501 176,499 C175,498 169,493 163,487 C148,473 148,472 130,462 C113,451 111,450 107,447 C101,442 98,433 96,417 C94,387 90,370 83,360 C82,358 80,357 78,356 C74,355 70,351 68,346 C65,339 63,337 58,335 C53,333 50,330 47,326 C44,322 44,321 45,315 C45,309 47,303 51,294 C52,290 52,287 50,282 C49,280 48,276 47,273 C46,270 45,267 44,266 C43,262 40,250 39,246 C37,237 37,235 36,228 C35,223 35,215 34,209 L34,198 L30,198 C22,196 12,189 8,181 C6,177 6,176 6,170 C6,165 7,162 8,158 C13,145 26,132 45,122 C50,119 50,119 53,114 C64,88 81,65 102,48 C124,30 129,27 147,19 C154,16 160,14 176,10 C196,6 217,5 237,8 C244,9 250,10 252,10 C253,11 256,12 260,12 C278,16 292,23 313,41 C320,46 320,46 322,46 C332,44 350,48 366,56 C378,61 385,68 390,79 C396,91 400,103 400,117 C400,126 400,127 397,134 C394,142 388,155 385,158 C384,160 384,160 385,164 C385,167 386,175 387,186 C387,202 387,205 386,216 C386,222 384,234 384,241 C383,250 381,259 380,265 C377,278 377,281 382,293 C387,306 386,312 375,322 C366,331 363,335 363,336 C363,336 362,339 360,342 C358,345 356,348 354,350 C352,352 350,354 350,355 C349,356 349,360 348,363 C348,371 345,388 344,398 C343,402 342,409 342,414 C341,431 335,439 317,451 C315,453 311,455 309,457 C307,459 302,463 297,466 C284,475 279,480 277,482 C273,489 258,500 248,504 C242,506 241,506 236,506 C233,506 230,505 228,504 C226,504 224,503 217,504 C213,504 208,504 205,505 C199,506 195,506 191,506 L191,506 M211,496 C219,495 220,495 226,497 C234,498 237,498 247,496 C250,495 254,493 256,491 C263,487 268,482 272,478 C273,476 276,473 278,471 C280,470 285,466 289,463 C306,450 318,440 325,430 C333,420 334,417 335,408 C337,395 338,383 339,379 C340,374 340,371 341,362 C342,358 342,353 343,351 C344,350 345,348 345,348 C345,347 334,341 332,341 C331,341 330,343 326,357 C323,365 319,377 317,383 C316,389 312,399 310,406 C304,425 304,426 302,427 C301,428 297,428 293,429 C286,430 286,430 285,428 C284,427 282,394 283,393 C284,392 286,393 290,394 C294,396 297,396 297,396 C297,396 297,395 297,394 C297,394 294,392 290,391 C287,389 283,388 283,387 C282,386 281,357 282,356 C283,356 285,355 286,355 C288,355 291,355 293,355 C295,355 296,354 297,352 C298,349 304,341 307,338 C309,337 312,335 314,334 C321,330 331,332 343,338 C345,339 348,340 349,340 C351,340 352,338 353,334 C354,333 355,331 356,331 C356,330 357,329 357,329 C357,328 358,327 358,325 C361,319 366,304 368,296 C371,285 370,281 365,270 L361,261 L361,246 C361,227 361,228 348,217 C344,214 340,210 338,208 C335,204 332,198 330,192 C330,187 330,167 330,165 C332,161 336,162 337,166 L338,167 L340,166 C343,163 359,147 362,143 L364,139 L362,132 C358,117 346,91 334,73 C327,62 305,42 291,33 C274,23 267,20 243,16 C222,13 202,13 185,16 C178,18 160,22 156,23 C135,30 119,42 96,65 C79,82 72,93 65,111 C62,120 56,141 56,148 L55,152 L57,152 C59,151 75,144 81,140 C94,133 111,122 119,116 C128,108 127,110 161,78 C163,76 167,72 170,69 C173,66 176,63 176,62 C176,62 174,59 172,56 C168,51 167,50 168,47 C168,46 168,43 168,42 C168,39 168,39 201,39 C229,39 232,39 234,40 C239,42 239,42 237,55 C236,61 235,69 235,72 C234,76 233,85 232,93 C230,101 229,107 229,108 C228,109 226,109 225,109 C223,109 222,108 218,104 C216,101 213,97 212,96 C210,94 209,93 209,93 C208,93 205,96 202,99 C198,103 194,106 193,107 C192,107 191,109 190,110 C186,113 169,127 148,143 C121,164 116,168 107,173 C102,176 98,179 97,179 C96,180 95,181 94,181 L91,182 L91,190 C91,202 89,212 85,219 C83,222 78,227 69,235 C63,240 62,244 64,260 C66,268 66,269 64,275 C64,279 62,283 62,284 C60,287 60,307 63,316 C64,320 67,327 68,330 C73,338 81,348 83,349 C85,350 86,350 90,347 C92,345 96,343 99,342 C106,339 114,338 120,341 C128,344 133,350 138,363 C139,366 140,367 141,367 C141,367 145,366 149,366 C156,365 157,365 158,366 C159,368 159,369 160,391 C162,410 162,408 159,409 C158,410 154,410 152,410 C148,410 148,410 148,411 C148,413 150,414 155,414 C160,413 161,414 162,414 C162,415 162,420 163,426 C163,431 164,436 164,437 C165,439 163,440 156,441 C152,441 149,441 148,441 C148,441 137,420 124,395 C103,353 102,349 100,350 C98,350 90,355 90,356 C90,357 91,358 92,360 C97,371 100,382 103,410 C105,425 105,425 107,429 C114,438 127,451 135,456 C149,465 155,469 163,478 C168,482 173,487 174,488 C178,493 191,497 200,498 C202,498 207,497 211,496 L211,496 M170,438 C169,437 169,435 169,434 C169,432 168,429 168,426 C167,417 167,414 168,413 C168,412 170,411 172,411 C174,411 177,410 179,409 L183,408 L184,410 C185,410 185,413 185,415 C185,418 186,424 186,428 C187,435 187,437 186,438 C185,438 182,439 178,439 C171,440 170,440 170,438 M192,438 C191,437 191,431 190,423 C190,411 190,408 190,408 C191,406 204,402 206,402 C206,402 207,403 207,403 C208,405 210,434 209,435 C208,436 207,437 204,437 C195,439 193,439 192,438 L192,438 M216,434 C215,433 215,430 214,416 C214,406 214,398 214,398 C215,396 219,395 225,394 L231,394 L232,397 C232,403 233,433 233,433 C232,434 229,434 225,434 C219,435 217,435 216,434 L216,434 M240,432 C239,431 238,427 238,412 C237,390 236,391 245,391 C255,390 255,390 256,399 C257,411 258,431 256,432 C256,432 252,432 248,433 C242,433 241,433 240,432 L240,432 M262,431 C262,430 261,426 261,420 C261,415 260,406 260,401 C259,389 259,389 268,390 C273,391 276,392 276,392 C277,393 278,397 278,411 C279,422 279,429 279,429 C278,430 276,430 273,430 C270,431 267,431 266,431 C264,432 263,431 262,431 L262,431 M167,408 C166,407 166,402 165,395 C164,386 164,384 165,383 C166,383 170,383 174,383 C181,383 182,383 182,384 C183,387 184,394 184,399 L185,405 L182,406 C177,408 168,409 167,408 L167,408 M189,402 C188,398 188,369 188,368 C189,367 204,367 204,368 C205,369 206,375 206,383 C206,399 207,398 198,401 C190,404 190,404 189,402 L189,402 M212,392 C212,391 212,384 211,377 C211,369 210,359 210,355 C210,348 210,346 210,346 C212,345 227,345 228,346 C228,347 230,388 229,388 C229,389 226,390 222,391 C219,392 215,393 214,393 C213,394 213,393 212,392 L212,392 M236,387 C236,386 236,381 235,375 L235,365 L243,365 C247,365 251,365 251,365 C253,366 254,388 252,388 C252,388 248,388 244,388 C237,388 236,388 236,387 L236,387 M265,387 L259,387 L259,381 L259,375 L266,375 C276,375 276,375 276,382 C276,387 276,388 272,388 C271,388 268,387 265,387 M153,351 C152,350 152,349 152,349 C152,348 153,346 156,344 C160,339 164,334 166,330 C166,327 166,327 165,324 C162,318 157,312 151,308 C145,303 139,301 130,299 L125,299 L117,302 C109,306 108,306 104,306 C94,306 87,303 80,296 C74,290 69,280 69,272 C69,270 71,267 74,268 C75,268 76,269 76,274 C77,278 78,280 84,284 C89,288 106,297 109,297 C110,297 114,296 118,294 C127,290 134,288 144,289 C150,289 152,289 156,291 C161,294 167,299 170,304 C176,313 176,325 171,335 C167,343 158,352 156,352 C155,352 154,352 153,351 L153,351 M273,346 C267,339 264,336 262,330 C254,314 261,296 276,289 C283,286 290,286 300,288 C314,292 324,290 336,282 C342,278 347,270 348,262 C349,258 351,256 353,258 C356,259 356,261 356,267 C355,274 353,277 349,282 C345,286 335,293 334,293 C333,293 330,294 328,295 C319,298 312,298 305,297 C294,295 294,295 289,297 C284,299 276,305 273,309 C270,313 266,320 266,322 C266,325 271,332 276,338 C282,345 283,347 280,349 C278,350 277,350 273,346 L273,346 M189,326 C180,323 178,315 181,296 C182,285 186,271 191,262 C192,260 194,255 195,251 C200,240 204,236 208,233 C210,232 217,232 219,233 C223,235 228,243 234,256 C236,261 240,270 243,278 C250,293 252,297 251,306 C251,314 250,317 245,321 C242,324 238,325 234,324 C228,322 224,318 220,312 C215,305 213,304 210,307 C208,309 205,314 204,317 C204,318 203,320 201,322 C198,326 194,327 189,326 L189,326 M102,284 C97,283 93,281 89,277 C84,272 82,268 80,260 C77,246 80,237 92,229 C97,226 97,225 99,218 C102,209 109,201 118,197 C124,194 124,194 134,194 L143,194 L149,197 C152,198 156,201 158,202 C164,208 170,219 172,230 C173,233 174,235 174,235 C175,235 179,230 182,225 C185,222 188,215 189,211 C191,206 192,204 195,205 C198,207 198,210 192,222 C188,231 183,238 170,249 C151,266 132,279 120,283 C115,284 107,285 102,284 L102,284 M305,277 C295,273 274,261 260,250 C243,237 230,223 226,211 C224,207 224,205 226,204 C229,202 230,204 234,210 C238,219 248,232 250,231 C250,231 251,229 251,226 C252,216 260,201 269,194 C274,191 277,189 283,188 C292,186 307,191 316,197 C322,202 327,210 327,215 C327,216 328,217 330,219 C344,227 348,246 341,262 C337,271 333,274 324,277 C317,279 311,279 305,277 M159,438 C161,437 161,437 160,434 C160,432 160,427 160,424 L159,417 L153,417 L148,416 L148,421 C148,423 149,428 149,431 L150,438 L153,438 C155,438 157,438 159,438 M296,425 L300,425 L299,420 C299,418 298,413 298,408 L298,400 L292,398 C289,397 287,396 286,397 C286,398 286,402 286,410 C287,418 287,424 287,425 C287,426 288,427 290,426 C291,426 294,426 296,425 L296,425 M56,186 C67,183 92,170 110,158 C118,152 138,138 149,129 C151,127 154,125 156,123 C158,122 162,118 166,115 C170,112 178,106 184,101 C194,94 200,88 204,84 C205,83 206,82 207,82 C208,82 214,88 220,94 C221,96 222,97 222,96 C223,96 226,73 228,59 C229,55 229,51 230,49 L230,47 L215,46 C190,46 177,46 177,47 C177,47 179,51 181,54 C184,58 186,62 186,62 C186,63 179,71 169,80 C165,84 155,93 148,100 C141,107 131,115 127,119 C113,130 90,144 71,154 C50,164 40,166 32,162 C27,159 25,156 25,150 C25,148 25,146 25,146 C25,146 24,147 22,148 C16,156 12,167 14,174 C15,181 21,187 28,188 C35,189 48,188 56,186 L56,186 M343,181 C350,178 356,175 364,169 C377,158 383,150 389,136 L392,129 L392,117 C392,107 392,105 390,98 C384,76 376,67 358,60 C350,57 339,54 333,53 C326,53 326,52 333,59 C338,65 344,72 349,78 C352,82 352,82 355,83 C361,84 368,88 372,93 C378,99 380,103 380,112 C380,125 375,137 366,148 C360,156 346,170 341,174 C337,177 337,177 337,180 C337,184 337,184 343,181 L343,181';
 const SKULL_OUTER = SKULL.slice(0, SKULL.indexOf('M', 1));
 
@@ -66,15 +83,18 @@ const FooterLogo = ({ height = 34 }: { height?: number }) => (
 	</svg>
 );
 
+// The six pages of the story.
 const CHAPTERS = ['The menu', 'The map', 'The face-off', 'The leaders', 'Your local', 'The trend'];
 
 type Row = Record<string, unknown>;
 type Q = { data?: unknown; isPending: boolean; isError: boolean; error: unknown };
 const asRows = (q: { data?: unknown }): Row[] => (Array.isArray(q.data) ? (q.data as Row[]) : []);
 
+// A d3 "scale" turns a number into a colour.
 const ratingScale = d3.scaleLinear<string>().domain([3, 4, 5]).range([C.red, C.yellow, C.mint]).clamp(true);
 const poorScale = d3.scaleLinear<string>().domain([0, 8, 25]).range([C.mint, C.yellow, C.red]).clamp(true);
 
+// Styles written as JavaScript objects.
 const panel: React.CSSProperties = { background: C.panel, border: `1px solid ${C.line}`, borderRadius: 14, padding: 16, minWidth: 0, overflowX: 'auto' };
 const chip = (active: boolean): React.CSSProperties => ({
 	padding: '5px 14px', borderRadius: 999, fontSize: 13, fontWeight: 700, cursor: 'pointer', whiteSpace: 'nowrap',
@@ -85,6 +105,7 @@ const bigBtn: React.CSSProperties = {
 	background: C.mint, color: C.ink, border: 'none',
 };
 
+// A "component" is a function that returns a piece of screen. Skeleton is the grey loading box.
 function Skeleton({ h }: { h: number }) {
 	return <div className="animate-pulse" style={{ height: h, borderRadius: 10, background: 'rgba(255,255,255,0.07)' }} />;
 }
@@ -104,6 +125,7 @@ function Err({ q }: { q: Q }) {
 	return <p role="alert" style={{ color: C.red }}>{String(q.error)}</p>;
 }
 
+// A reusable table, used twice: best and worst authorities. Its inputs are called "props".
 function Leaderboard({ q, title, colour, col, label, emoji, focus }: { q: Q; title: string; colour: string; col: string; label: string; emoji: string; focus: string }) {
 	return (
 		<section style={panel}>
@@ -124,6 +146,8 @@ function Leaderboard({ q, title, colour, col, label, emoji, focus }: { q: Q; tit
 	);
 }
 
+// A map drawn by hand in SVG. d3 "projects" latitude and longitude onto x and y,
+// then we draw one circle per patch: size for how many places, colour for rating.
 function DuckMap({ cells, mode, focus, onHover, onSelect }: { cells: Row[]; mode: string; focus: string; onHover: (r: Row | null) => void; onSelect: (la: string) => void }) {
 	const W = 360;
 	const H = 470;
@@ -149,7 +173,11 @@ function DuckMap({ cells, mode, focus, onHover, onSelect }: { cells: Row[]; mode
 	);
 }
 
+// The dashboard itself.
 export default function CrispyDuck() {
+	// STATE: values that can change while you use the page. Each line gives the
+	// current value and a function to set it. useDiveState is remembered by the Dive;
+	// useState is forgotten on reload.
 	const [tierKey, setTierKey] = useDiveState<string>('tier', 'All');
 	const [chapter, setChapter] = useDiveState<number>('chapter', 0);
 	const [area, setArea] = useDiveState<string>('area', '');
@@ -161,6 +189,7 @@ export default function CrispyDuck() {
 	const [exportMsg, setExportMsg] = useState('');
 	const { exportQuery } = useExport();
 
+	// Turn the choices into a SQL WHERE condition shared by the queries below.
 	const tiers = TIERS[tierKey] ?? TIERS['All'];
 	const baseWhere = `hygiene_rating IS NOT NULL AND confidence_tier IN (${tiers.map((t) => `'${t}'`).join(',')})`;
 	const where = area ? `${baseWhere} AND LocalAuthorityName = '${esc(area)}'` : baseWhere;
@@ -168,11 +197,14 @@ export default function CrispyDuck() {
 	const searchWhere = term.length >= 2 ? `${where} AND (PostCode ILIKE '%${term}%' OR LocalAuthorityName ILIKE '%${term}%' OR BusinessName ILIKE '%${term}%')` : where;
 	const ch = Math.min(Math.max(N(chapter), 0), CHAPTERS.length - 1);
 
+	// QUERIES. useSQLQuery runs the SQL and re-runs it when the text changes. While
+	// waiting, "isPending" is true, so the screen can show a placeholder.
 	const kpi = useSQLQuery(`
 		SELECT count(*) AS n, round(avg(hygiene_rating),2) AS avg_rating,
 		  round(100.0*count(*) FILTER (WHERE hygiene_rating=5)/count(*),1) AS pct5,
 		  round(100.0*count(*) FILTER (WHERE hygiene_rating<=2)/count(*),1) AS pct_poor
 		FROM ${T} WHERE ${where}`);
+	// Group places into H3 hexagons, one dot each on the map.
 	const cellsQ = useSQLQuery(`
 		SELECT round(h3_cell_to_lat(c),4) AS lat, round(h3_cell_to_lng(c),4) AS lng, n, avg_rating, pct_poor, la FROM (
 		  SELECT h3_latlng_to_cell(lat, lon, 6) AS c, count(*) AS n, round(avg(hygiene_rating),2) AS avg_rating,
@@ -191,6 +223,7 @@ export default function CrispyDuck() {
 	const worst = useSQLQuery(`
 		SELECT BusinessName AS name, LocalAuthorityName AS la, PostCode AS pc, hygiene_rating AS rating, strftime(RatingDate,'%d %b %Y') AS rated
 		FROM ${T} WHERE ${where} AND hygiene_rating<=1 ORDER BY hygiene_rating, RatingDate DESC LIMIT 6`);
+	// "enabled" means: only run this when chapter 5 is open.
 	const localQ = useSQLQuery(`
 		SELECT BusinessName AS name, LocalAuthorityName AS la, PostCode AS pc, hygiene_rating AS rating, strftime(RatingDate,'%d %b %Y') AS rated, confidence_tier AS tier
 		FROM ${T} WHERE ${searchWhere} ORDER BY hygiene_rating ${worstFirst ? 'ASC' : 'DESC'}, BusinessName LIMIT 15`, { enabled: ch === 4 });
@@ -200,6 +233,7 @@ export default function CrispyDuck() {
 		SELECT strftime(snapshot_date,'%d %b %Y') AS d, count(*) AS n, round(avg(hygiene_rating),3) AS avg_rating
 		FROM ${SNAP} GROUP BY snapshot_date ORDER BY snapshot_date`, { enabled: ch === 5 });
 
+	// Shape the query results into what the screen needs.
 	const k = asRows(kpi)[0];
 	const cuisines = asRows(cuisineQ);
 	const chineseRank = cuisines.findIndex((r) => String(r.cuisine) === 'Chinese') + 1;
@@ -211,6 +245,7 @@ export default function CrispyDuck() {
 		['Crusty (rated 0 to 2)', k ? `${N(k.pct_poor)}%` : '', C.red],
 	];
 
+	// "async/await": start the download and wait for it, reporting any error.
 	const doExport = async () => {
 		setExportMsg('');
 		try {
@@ -225,6 +260,7 @@ export default function CrispyDuck() {
 		}
 	};
 
+	// Back and Next buttons, reused at the foot of every chapter.
 	const nav = (
 		<div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginTop: 18 }}>
 			{ch > 0 ? <button style={chip(false)} onClick={() => setChapter(ch - 1)}>Back: {CHAPTERS[ch - 1]}</button> : <span />}
@@ -235,6 +271,7 @@ export default function CrispyDuck() {
 	return (
 		<main style={{ background: `radial-gradient(circle at 15% 0%, #2a0a52 0%, ${C.ink} 55%)`, color: C.text, fontFamily: BODY, padding: 16, minHeight: '100vh', width: '100%', boxSizing: 'border-box', overflowX: 'hidden' }}>
 			<style>{FONT_CSS}</style>
+			{/* THE PAGE. First the title and the chapter buttons, shown on every chapter. */}
 			<header style={{ marginBottom: 12 }}>
 				<div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
 					<span className="animate-bounce" style={{ display: 'inline-flex' }}><SkullSticker size={46} /></span>
@@ -255,6 +292,7 @@ export default function CrispyDuck() {
 				)}
 			</header>
 
+			{/* "condition && (...)" draws the block only when the condition is true. Chapter 1: intro, filter, headline numbers. */}
 			{ch === 0 && (
 				<div>
 					<Story kicker="Chapter 1" title="The menu">
@@ -297,6 +335,7 @@ export default function CrispyDuck() {
 				</div>
 			)}
 
+			{/* Chapter 2: the map. */}
 			{ch === 1 && (
 				<div>
 					<Story kicker="Chapter 2" title="The map">
@@ -323,6 +362,7 @@ export default function CrispyDuck() {
 				</div>
 			)}
 
+			{/* Chapter 3: bar chart by cuisine, drawn with recharts. */}
 			{ch === 2 && (
 				<div>
 					<Story kicker="Chapter 3" title="The face-off">
@@ -348,6 +388,7 @@ export default function CrispyDuck() {
 				</div>
 			)}
 
+			{/* Chapter 4: leaderboards. ".map()" turns each row of data into a row of the table. */}
 			{ch === 3 && (
 				<div>
 					<Story kicker="Chapter 4" title="The leaders">
@@ -390,6 +431,7 @@ export default function CrispyDuck() {
 				</div>
 			)}
 
+			{/* Chapter 5: search box, results and CSV download. */}
 			{ch === 4 && (
 				<div>
 					<Story kicker="Chapter 5" title="Check your local">
@@ -425,6 +467,7 @@ export default function CrispyDuck() {
 				</div>
 			)}
 
+			{/* Chapter 6: the trend, which needs at least two snapshots to draw a line. */}
 			{ch === 5 && (
 				<div>
 					<Story kicker="Chapter 6" title="The trend">
@@ -466,6 +509,7 @@ export default function CrispyDuck() {
 				</div>
 			)}
 
+			{/* Footer: data credits and last updated date. */}
 			<footer style={{ display: 'flex', flexDirection: 'column', gap: 14, fontSize: 12, lineHeight: 1.7, color: C.muted, borderTop: `1px solid ${C.line}`, paddingTop: 20, marginTop: 28, paddingBottom: 8 }}>
 				<span>Cuisine is inferred by matching Food Standards Agency records to Overture Maps categories, so a few places will be misfiled.</span>
 				<span>Data: {SOURCES.map(([label, href], i) => (<span key={href}>{i > 0 ? ' · ' : ''}<a href={href} target="_blank" rel="noopener noreferrer" style={{ color: C.mint }}>{label}</a></span>))}</span>

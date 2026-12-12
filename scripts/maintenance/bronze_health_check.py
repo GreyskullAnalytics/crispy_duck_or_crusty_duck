@@ -2,6 +2,7 @@
 import _bootstrap  # noqa: F401
 from common import connect, load_config
 
+# Three reports: loads per source, FHRS rows per load, places per Overture release.
 cfg = load_config()
 con = connect(cfg)
 b = cfg["schemas"]["bronze"]

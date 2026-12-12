@@ -1,12 +1,17 @@
+# TUTORIAL: a Blueprints manifest. It describes, as text in Git, what should exist
+# on MotherDuck. Pushing to main makes MotherDuck match it.
+
 schemaVersion: 1
 name: crispy-duck-refresh
 title: Crispy Duck refresh
-description: Loads FSA ratings and Overture places, builds silver and gold in DuckLake and publishes the share.
+description: Builds silver and gold in DuckLake from bronze and publishes the share.
 
+# What this package offers to others. The Dive and Guide ask for "gold".
 outputs:
   gold:
     share: gold
 
+# The things to create: a share and a Flight.
 resources:
   shares:
     # Created by the Flight on its first run. Keep in step with src/config.yml.
@@ -24,6 +29,7 @@ resources:
           access: RESTRICTED
           visibility: HIDDEN
 
+  # The Flight: which file to run and which libraries to install.
   flights:
     refresh:
       name: crispy-duck-refresh
@@ -34,10 +40,11 @@ resources:
       maxRuntimeSec: 5400
       # A deploy only updates the Flight. The monthly workflow runs it.
       runOnDeploy: false
+      # No extra secrets. MotherDuck gives every Flight its token.
       secrets: []
+      # Default settings, which the Flight reads as environment variables. A run can override them.
       config:
         FULL_REFRESH_SILVER: "false"
-        FORCE_OVERTURE: "false"
       targets:
         preview:
           name: crispy-duck-refresh:${target.branch} (Preview)

@@ -1,3 +1,6 @@
+# TUTORIAL: "fixtures" are fake inputs for tests. This file imitates both data
+# sources, so the pipeline can be tested with no internet and no token.
+
 """Synthetic FHRS API and Overture parquet for tests that need no network or token."""
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ CENTRES = {"101": (53.7632, -2.7031, "PR1"), "102": (51.4816, -3.1791, "CF10"),
            "103": (54.5973, -5.9301, "BT1")}
 
 
+# Invent 120 businesses. A fixed random seed gives the same ones every time.
 def build_establishments(snapshot: int, seed: int = 7) -> list[dict]:
     """The same 120 businesses each run. Snapshot 2 re-rates a handful of them."""
     rng = random.Random(seed)
@@ -59,6 +63,7 @@ def build_establishments(snapshot: int, seed: int = 7) -> list[dict]:
     return rows
 
 
+# The fake replies for the small reference endpoints.
 def lookups() -> dict[str, dict]:
     ratings = [{"ratingId": n + 1, "ratingName": str(n), "ratingKey": f"fhrs_{n}_en-gb",
                 "ratingKeyName": f"FHRS {n}", "schemeTypeId": 1} for n in range(6)]
@@ -81,6 +86,7 @@ def lookups() -> dict[str, dict]:
     }
 
 
+# A tiny web server that answers like the FSA API, including its paging.
 class _Handler(BaseHTTPRequestHandler):
     snapshot = 1
 
@@ -115,6 +121,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
+# Start it on a free port, in the background, and return its address.
 def start_api(snapshot: int = 1) -> tuple[HTTPServer, str]:
     handler = type("Handler", (_Handler,), {"snapshot": snapshot})
     server = HTTPServer(("127.0.0.1", 0), handler)
@@ -122,6 +129,7 @@ def start_api(snapshot: int = 1) -> tuple[HTTPServer, str]:
     return server, f"http://127.0.0.1:{server.server_address[1]}"
 
 
+# Write a Parquet file laid out like a real Overture release.
 def write_overture(base: Path, release: str) -> None:
     """A parquet file shaped like Overture places for one release."""
     folder = base / release / "theme=places" / "type=place"
