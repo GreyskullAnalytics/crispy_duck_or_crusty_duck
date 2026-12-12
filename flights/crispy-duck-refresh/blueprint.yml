@@ -37,7 +37,8 @@ resources:
       requirements: src/requirements.txt
       # No scheduleCron: the Lite plan cannot schedule Flights, so GitHub Actions starts it.
       # Under the deploy job's 120 minute limit, which waits for this run.
-      maxRuntimeSec: 5400
+      # 3600 is the most the current MotherDuck plan allows.
+      maxRuntimeSec: 3600
       # A deploy only updates the Flight. The monthly workflow runs it.
       runOnDeploy: false
       # No extra secrets. MotherDuck gives every Flight its token.
