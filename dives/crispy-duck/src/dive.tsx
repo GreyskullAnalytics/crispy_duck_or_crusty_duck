@@ -9,7 +9,7 @@
 // useSQLQuery runs SQL, useExport downloads results, useDiveState remembers choices.
 // d3 does maths for colours and maps; recharts draws charts.
 import { useDiveState, useExport, useSQLQuery } from '@motherduck/react-sql-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as d3 from 'd3';
 import { Bar, BarChart, Cell, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
@@ -44,8 +44,7 @@ const N = (v: unknown): number => (v == null ? 0 : Number(v));
 const esc = (s: string) => s.replace(/'/g, "''").replace(/[%_\\]/g, '');
 // Full table names: "database"."schema"."table".
 const T = '"crispy_duck_gold"."serving"."chinese_food_businesses"';
-const CUISINE = '"crispy_duck_gold"."serving"."cuisine_ratings"';
-const NAMES = '"crispy_duck_gold"."serving"."name_stats"';
+const CUISINE = '"crispy_duck_gold"."serving"."cuisine_ratings_by_area"';
 const SNAP = '"crispy_duck_gold"."serving"."rating_snapshots"';
 
 // The "how sure are we" filter: each choice allows a set of confidence levels.
@@ -148,7 +147,7 @@ function Leaderboard({ q, title, colour, col, label, emoji, focus }: { q: Q; tit
 
 // A map drawn by hand in SVG. d3 "projects" latitude and longitude onto x and y,
 // then we draw one circle per patch: size for how many places, colour for rating.
-function DuckMap({ cells, mode, focus, onHover, onSelect }: { cells: Row[]; mode: string; focus: string; onHover: (r: Row | null) => void; onSelect: (la: string) => void }) {
+function DuckMap({ cells, mode, focus, region, onHover, onSelect }: { cells: Row[]; mode: string; focus: string; region: string; onHover: (r: Row | null) => void; onSelect: (la: string) => void }) {
 	const W = 360;
 	const H = 470;
 	if (cells.length === 0) return <div style={{ height: H }} />;
@@ -163,8 +162,9 @@ function DuckMap({ cells, mode, focus, onHover, onSelect }: { cells: Row[]; mode
 				const colour = mode === 'poor' ? poorScale(N(c.pct_poor)) : ratingScale(N(c.avg_rating));
 				const r = Math.min(10, 2 + Math.sqrt(N(c.n)) * 0.9);
 				const sel = focus !== '' && String(c.la) === focus;
+				const dim = (focus !== '' && !sel) || (region !== '' && String(c.region) !== region);
 				return (
-					<circle key={i} cx={xy[0]} cy={xy[1]} r={sel ? r + 1.5 : r} fill={colour} fillOpacity={focus && !sel ? 0.35 : 0.9}
+					<circle key={i} cx={xy[0]} cy={xy[1]} r={sel ? r + 1.5 : r} fill={colour} fillOpacity={dim ? 0.2 : 0.9}
 						stroke={sel ? C.yellow : C.ink} strokeWidth={sel ? 1.6 : 0.6} style={{ cursor: 'pointer' }}
 						onMouseEnter={() => onHover(c)} onClick={() => { onHover(c); onSelect(String(c.la)); }} />
 				);
@@ -180,7 +180,8 @@ export default function CrispyDuck() {
 	// useState is forgotten on reload.
 	const [tierKey, setTierKey] = useDiveState<string>('tier', 'All');
 	const [chapter, setChapter] = useDiveState<number>('chapter', 0);
-	const [area, setArea] = useDiveState<string>('area', '');
+	// The chosen area: '' for everywhere, 'r:London' for a region, 'a:Preston' for one authority.
+	const [area, setArea] = useDiveState<string>('focus', '');
 	const [mapMode, setMapMode] = useDiveState<string>('mapMode', 'rating');
 	const [q, setQ] = useDiveState<string>('q', '');
 	const [worstFirst, setWorstFirst] = useDiveState<boolean>('worstFirst', false);
@@ -188,14 +189,30 @@ export default function CrispyDuck() {
 	const [hover, setHover] = useState<Row | null>(null);
 	const [exportMsg, setExportMsg] = useState('');
 	const { exportQuery } = useExport();
+	const areaName = area.slice(2);
+	const authority = area.startsWith('a:') ? areaName : '';
+	const inArea = area === '' ? '' : ` in ${areaName}`;
+	// Added to the end of a query's WHERE. Every table it is used on has both columns.
+	const areaSql = area === '' ? '' : ` AND ${authority ? 'LocalAuthorityName' : 'Region'} = '${esc(areaName)}'`;
 
 	// Turn the choices into a SQL WHERE condition shared by the queries below.
 	const tiers = TIERS[tierKey] ?? TIERS['All'];
 	const baseWhere = `hygiene_rating IS NOT NULL AND confidence_tier IN (${tiers.map((t) => `'${t}'`).join(',')})`;
-	const where = area ? `${baseWhere} AND LocalAuthorityName = '${esc(area)}'` : baseWhere;
+	const where = `${baseWhere}${areaSql}`;
 	const term = esc(q.trim());
 	const searchWhere = term.length >= 2 ? `${where} AND (PostCode ILIKE '%${term}%' OR LocalAuthorityName ILIKE '%${term}%' OR BusinessName ILIKE '%${term}%')` : where;
 	const ch = Math.min(Math.max(N(chapter), 0), CHAPTERS.length - 1);
+
+	// Only the content below the header scrolls. Start each chapter at its top.
+	const scroller = useRef<HTMLDivElement>(null);
+	useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [ch]);
+
+	// The dropdown's choices: every region, with its authorities.
+	const areasQ = useSQLQuery(`SELECT DISTINCT Region AS region, LocalAuthorityName AS la FROM ${T} WHERE Region IS NOT NULL ORDER BY 1, 2`);
+	const regions = d3.group(asRows(areasQ), (r) => String(r.region));
+	// Leaderboards compare authorities, so a chosen authority is ranked within its own region.
+	const region = area.startsWith('r:') ? areaName : String(asRows(areasQ).find((r) => String(r.la) === authority)?.region ?? '');
+	const boardWhere = region ? `${baseWhere} AND Region = '${esc(region)}'` : baseWhere;
 
 	// QUERIES. useSQLQuery runs the SQL and re-runs it when the text changes. While
 	// waiting, "isPending" is true, so the screen can show a placeholder.
@@ -206,20 +223,24 @@ export default function CrispyDuck() {
 		FROM ${T} WHERE ${where}`);
 	// Group places into H3 hexagons, one dot each on the map.
 	const cellsQ = useSQLQuery(`
-		SELECT round(h3_cell_to_lat(c),4) AS lat, round(h3_cell_to_lng(c),4) AS lng, n, avg_rating, pct_poor, la FROM (
+		SELECT round(h3_cell_to_lat(c),4) AS lat, round(h3_cell_to_lng(c),4) AS lng, n, avg_rating, pct_poor, la, region FROM (
 		  SELECT h3_latlng_to_cell(lat, lon, 6) AS c, count(*) AS n, round(avg(hygiene_rating),2) AS avg_rating,
-		    round(100.0*count(*) FILTER (WHERE hygiene_rating<=2)/count(*),0) AS pct_poor, mode(LocalAuthorityName) AS la
+		    round(100.0*count(*) FILTER (WHERE hygiene_rating<=2)/count(*),0) AS pct_poor, mode(LocalAuthorityName) AS la, mode(Region) AS region
 		  FROM ${T} WHERE lat IS NOT NULL AND ${baseWhere} GROUP BY 1)`);
-	const cuisineQ = useSQLQuery(`SELECT cuisine, n, avg_rating, pct_poor FROM ${CUISINE} ORDER BY avg_rating ASC`);
+	const cuisineQ = useSQLQuery(`SELECT cuisine, sum(n) AS n, round(sum(rating_sum)/sum(n),3) AS avg_rating
+		FROM ${CUISINE} WHERE true${areaSql} GROUP BY cuisine HAVING sum(n)>=5 ORDER BY avg_rating ASC`);
 	const crispy = useSQLQuery(`
 		SELECT LocalAuthorityName AS la, count(*) AS n, round(avg(hygiene_rating),2) AS avg_rating,
 		  round(100.0*count(*) FILTER (WHERE hygiene_rating=5)/count(*),0) AS pct5
-		FROM ${T} WHERE ${baseWhere} GROUP BY 1 HAVING count(*)>=15 ORDER BY avg_rating DESC, n DESC LIMIT 7`);
+		FROM ${T} WHERE ${boardWhere} GROUP BY 1 HAVING count(*)>=15 ORDER BY avg_rating DESC, n DESC LIMIT 7`);
 	const crusty = useSQLQuery(`
 		SELECT LocalAuthorityName AS la, count(*) AS n, round(avg(hygiene_rating),2) AS avg_rating,
 		  round(100.0*count(*) FILTER (WHERE hygiene_rating<=2)/count(*),0) AS pct_poor
-		FROM ${T} WHERE ${baseWhere} GROUP BY 1 HAVING count(*)>=15 ORDER BY avg_rating ASC, n DESC LIMIT 7`);
-	const namesQ = useSQLQuery(`SELECT display_name AS name, n, avg_rating, pct_poor FROM ${NAMES} ORDER BY n DESC LIMIT 6`);
+		FROM ${T} WHERE ${boardWhere} GROUP BY 1 HAVING count(*)>=15 ORDER BY avg_rating ASC, n DESC LIMIT 7`);
+	// A single area has few repeats, so there two places are enough to count.
+	const namesQ = useSQLQuery(`SELECT mode(BusinessName) AS name, count(*) AS n, round(avg(hygiene_rating),2) AS avg_rating,
+		  round(100.0*count(*) FILTER (WHERE hygiene_rating<=2)/count(*),1) AS pct_poor
+		FROM ${T} WHERE ${where} AND name_key <> '' GROUP BY name_key HAVING count(*)>=${area ? 2 : 5} ORDER BY n DESC, name LIMIT 6`);
 	const worst = useSQLQuery(`
 		SELECT BusinessName AS name, LocalAuthorityName AS la, PostCode AS pc, hygiene_rating AS rating, strftime(RatingDate,'%d %b %Y') AS rated
 		FROM ${T} WHERE ${where} AND hygiene_rating<=1 ORDER BY hygiene_rating, RatingDate DESC LIMIT 6`);
@@ -231,7 +252,7 @@ export default function CrispyDuck() {
 	const updated = (updatedQ.data as { d?: unknown }[] | undefined)?.[0]?.d;
 	const trendQ = useSQLQuery(`
 		SELECT strftime(snapshot_date,'%d %b %Y') AS d, count(*) AS n, round(avg(hygiene_rating),3) AS avg_rating
-		FROM ${SNAP} GROUP BY snapshot_date ORDER BY snapshot_date`, { enabled: ch === 5 });
+		FROM ${SNAP} WHERE true${areaSql} GROUP BY snapshot_date ORDER BY snapshot_date`, { enabled: ch === 5 });
 
 	// Shape the query results into what the screen needs.
 	const k = asRows(kpi)[0];
@@ -269,28 +290,41 @@ export default function CrispyDuck() {
 	);
 
 	return (
-		<main style={{ background: `radial-gradient(circle at 15% 0%, #2a0a52 0%, ${C.ink} 55%)`, color: C.text, fontFamily: BODY, padding: 16, minHeight: '100vh', width: '100%', boxSizing: 'border-box', overflowX: 'hidden' }}>
+		<main style={{ background: `radial-gradient(circle at 15% 0%, #2a0a52 0%, ${C.ink} 55%)`, color: C.text, fontFamily: BODY, height: '100vh', width: '100%', boxSizing: 'border-box', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
 			<style>{FONT_CSS}</style>
 			{/* THE PAGE. First the title and the chapter buttons, shown on every chapter. */}
-			<header style={{ marginBottom: 12 }}>
+			{/* This header never scrolls away. */}
+			<header style={{ flexShrink: 0, padding: '10px 16px 6px', borderBottom: `1px solid ${C.line}` }}>
 				<div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-					<span className="animate-bounce" style={{ display: 'inline-flex' }}><SkullSticker size={46} /></span>
-					<h1 style={{ fontFamily: HEAD, fontWeight: 400, fontSize: 'clamp(24px, 6vw, 36px)', lineHeight: 1, textTransform: 'uppercase', letterSpacing: 1, margin: 0 }}>
+					<span className="animate-bounce" style={{ display: 'inline-flex' }}><SkullSticker size={32} /></span>
+					<h1 style={{ fontFamily: HEAD, fontWeight: 400, fontSize: 'clamp(20px, 5vw, 30px)', lineHeight: 1, textTransform: 'uppercase', letterSpacing: 1, margin: 0 }}>
 						<span style={{ color: C.mint }}>Crispy</span> Duck vs <span style={{ color: C.red }}>Crusty</span> Duck
 					</h1>
+					{/* The area filter, on every chapter. It turns yellow when something is chosen. */}
+					<label style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, fontSize: 13, fontWeight: 700, color: C.yellow }}>
+						📍 Area
+						<select value={area} onChange={(e) => setArea(e.target.value)}
+							style={{ padding: '6px 10px', borderRadius: 10, fontSize: 14, fontWeight: 700, maxWidth: 260, border: `2px solid ${area ? C.yellow : C.line}`, background: area ? C.yellow : C.ink, color: area ? C.ink : C.text }}>
+							<option value="">All of England and Wales</option>
+							{Array.from(regions, ([name, rows]) => (
+								<optgroup key={name} label={name}>
+									<option value={`r:${name}`}>All of {name}</option>
+									{rows.map((r) => <option key={String(r.la)} value={`a:${String(r.la)}`}>{String(r.la)}</option>)}
+								</optgroup>
+							))}
+						</select>
+						{area !== '' && <button style={{ ...chip(false), padding: '4px 10px' }} onClick={() => setArea('')}>Clear</button>}
+					</label>
 				</div>
-				<nav style={{ display: 'flex', gap: 8, overflowX: 'auto', margin: '12px 0 4px', paddingBottom: 4 }}>
+				<nav style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 8, paddingBottom: 4 }}>
 					{CHAPTERS.map((name, i) => (
 						<button key={name} onClick={() => setChapter(i)} style={chip(i === ch)}>{i + 1}. {name}</button>
 					))}
 				</nav>
-				{area !== '' && (
-					<p style={{ fontSize: 12, margin: '8px 0 0', color: C.text }}>
-						Focused on <strong style={{ color: C.yellow }}>{area}</strong>.{' '}
-						<button style={{ ...chip(false), padding: '2px 10px', fontSize: 12 }} onClick={() => setArea('')}>Clear focus</button>
-					</p>
-				)}
 			</header>
+
+			{/* Everything below the header scrolls. */}
+			<div ref={scroller} style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowX: 'hidden', padding: 16 }}>
 
 			{/* "condition && (...)" draws the block only when the condition is true. Chapter 1: intro, filter, headline numbers. */}
 			{ch === 0 && (
@@ -339,7 +373,7 @@ export default function CrispyDuck() {
 			{ch === 1 && (
 				<div>
 					<Story kicker="Chapter 2" title="The map">
-						Every dot is a patch of England or Wales with Chinese places in it. Big dot, more places. Tap a dot to focus the rest of the tour on that area.
+						Every dot is a patch of England or Wales with Chinese places in it. Big dot, more places. Tap a dot, or use the Area list at the top, to focus the whole tour on one place.
 					</Story>
 					<section style={panel}>
 						<div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
@@ -347,7 +381,7 @@ export default function CrispyDuck() {
 							<button style={chip(mapMode === 'poor')} onClick={() => setMapMode('poor')}>% crusty</button>
 						</div>
 						{cellsQ.isPending ? <Skeleton h={420} /> : cellsQ.isError ? <Err q={cellsQ} /> : (
-							<DuckMap cells={asRows(cellsQ)} mode={mapMode} focus={area} onHover={setHover} onSelect={setArea} />
+							<DuckMap cells={asRows(cellsQ)} mode={mapMode} focus={authority} region={authority ? '' : region} onHover={setHover} onSelect={(la) => setArea(`a:${la}`)} />
 						)}
 						<p style={{ fontSize: 12, color: C.muted, minHeight: 32, margin: '6px 0 0' }}>
 							{hover ? `${String(hover.la)} area: ${N(hover.n)} places, avg ${N(hover.avg_rating).toFixed(2)}, ${N(hover.pct_poor)}% crusty` : 'Each dot is a patch of about 36 km². Tap one to focus.'}
@@ -366,14 +400,14 @@ export default function CrispyDuck() {
 			{ch === 2 && (
 				<div>
 					<Story kicker="Chapter 3" title="The face-off">
-						Is Chinese food unusually risky? I ran the same match on other cuisines to find out. {chineseRank > 0 ? `Chinese ranks ${chineseRank} of ${cuisines.length} by average rating, where 1 is the lowest.` : ''}
+						Is Chinese food unusually risky? I ran the same match on other cuisines to find out. {chineseRank > 0 ? `${area ? `In ${areaName}, ` : ''}Chinese ranks ${chineseRank} of ${cuisines.length} by average rating, where 1 is the lowest.` : ''}
 					</Story>
 					<section style={panel}>
-						<Heading>Average hygiene rating by cuisine</Heading>
+						<Heading>Average hygiene rating by cuisine{inArea}</Heading>
 						{cuisineQ.isPending ? <Skeleton h={320} /> : cuisineQ.isError ? <Err q={cuisineQ} /> : (
 							<ResponsiveContainer width="100%" height={320}>
 								<BarChart layout="vertical" data={cuisines.map((r) => ({ cuisine: String(r.cuisine), avg: N(r.avg_rating), n: N(r.n) }))} margin={{ left: 10, right: 20 }}>
-									<XAxis type="number" domain={[3.5, 5]} stroke={C.muted} fontSize={11} />
+									<XAxis type="number" domain={[(min: number) => Math.min(3.5, Math.floor(min * 2) / 2), 5]} stroke={C.muted} fontSize={11} />
 									<YAxis type="category" dataKey="cuisine" stroke={C.muted} fontSize={12} width={90} />
 									<Tooltip contentStyle={{ background: C.ink, border: `1px solid ${C.line}`, color: C.text }} />
 									<Bar dataKey="avg" radius={[0, 4, 4, 0]}>
@@ -382,7 +416,7 @@ export default function CrispyDuck() {
 								</BarChart>
 							</ResponsiveContainer>
 						)}
-						<p style={{ fontSize: 12, color: C.muted, margin: '6px 0 0' }}>Uses places matched to a map listing with a close name. It ignores the filter on chapter 1. The axis starts at 3.5.</p>
+						<p style={{ fontSize: 12, color: C.muted, margin: '6px 0 0' }}>Uses places matched to a map listing with a close name. It ignores the filter on chapter 1. Cuisines with fewer than 5 places here are left out. The axis does not start at zero.</p>
 					</section>
 					{nav}
 				</div>
@@ -392,38 +426,44 @@ export default function CrispyDuck() {
 			{ch === 3 && (
 				<div>
 					<Story kicker="Chapter 4" title="The leaders">
-						The best and worst local authorities, the most common names on the high street and the places that scored 0 or 1. Authorities need 15 or more places to rank.
+						The best and worst local authorities, the most common names on the high street and the places that scored 0 or 1. Authorities need 15 or more places to rank.{region ? ` The leaderboards show ${region}.` : ''}
 					</Story>
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14, marginBottom: 14 }}>
-						<Leaderboard q={crispy} title="Crispy Duck" colour={C.mint} col="pct5" label="% rated 5" emoji="🏆" focus={area} />
-						<Leaderboard q={crusty} title="Crusty Duck" colour={C.red} col="pct_poor" label="% crusty" emoji="🔥" focus={area} />
+						<Leaderboard q={crispy} title="Crispy Duck" colour={C.mint} col="pct5" label="% rated 5" emoji="🏆" focus={authority} />
+						<Leaderboard q={crusty} title="Crusty Duck" colour={C.red} col="pct_poor" label="% crusty" emoji="🔥" focus={authority} />
 					</div>
 					<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: 14 }}>
 						<section style={panel}>
-							<Heading>Same name, many ducks</Heading>
+							<Heading>Same name, many ducks{inArea}</Heading>
 							{namesQ.isPending ? <Skeleton h={180} /> : namesQ.isError ? <Err q={namesQ} /> : (
-								<table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
-									<thead><tr style={{ color: C.muted, textAlign: 'left' }}><th>Name</th><th>Places</th><th>Avg</th><th>% crusty</th></tr></thead>
-									<tbody>{asRows(namesQ).map((r) => (
-										<tr key={String(r.name)} style={{ borderTop: `1px solid ${C.line}` }}>
-											<td>{String(r.name)}</td><td>{N(r.n)}</td><td>{N(r.avg_rating).toFixed(2)}</td><td>{N(r.pct_poor)}%</td>
-										</tr>
-									))}</tbody>
-								</table>
+								<>
+									<table style={{ width: '100%', fontSize: 13, borderCollapse: 'collapse' }}>
+										<thead><tr style={{ color: C.muted, textAlign: 'left' }}><th>Name</th><th>Places</th><th>Avg</th><th>% crusty</th></tr></thead>
+										<tbody>{asRows(namesQ).map((r) => (
+											<tr key={String(r.name)} style={{ borderTop: `1px solid ${C.line}` }}>
+												<td>{String(r.name)}</td><td>{N(r.n)}</td><td>{N(r.avg_rating).toFixed(2)}</td><td>{N(r.pct_poor)}%</td>
+											</tr>
+										))}</tbody>
+									</table>
+									{asRows(namesQ).length === 0 && <p style={{ fontSize: 13, color: C.muted }}>No name is used twice here.</p>}
+								</>
 							)}
 						</section>
 						<section style={panel}>
-							<Heading colour={C.red}>💀 Hall of shame</Heading>
+							<Heading colour={C.red}>💀 Hall of shame{inArea}</Heading>
 							{worst.isPending ? <Skeleton h={180} /> : worst.isError ? <Err q={worst} /> : (
-								<table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
-									<thead><tr style={{ color: C.muted, textAlign: 'left' }}><th>Business</th><th>Authority</th><th>Rating</th><th>Rated</th></tr></thead>
-									<tbody>{asRows(worst).map((r, i) => (
-										<tr key={i} style={{ borderTop: `1px solid ${C.line}` }}>
-											<td>{String(r.name)}</td><td>{String(r.la)}</td>
-											<td style={{ color: C.red, fontWeight: 700 }}>{N(r.rating)}</td><td>{String(r.rated)}</td>
-										</tr>
-									))}</tbody>
-								</table>
+								<>
+									<table style={{ width: '100%', fontSize: 12, borderCollapse: 'collapse' }}>
+										<thead><tr style={{ color: C.muted, textAlign: 'left' }}><th>Business</th><th>Authority</th><th>Rating</th><th>Rated</th></tr></thead>
+										<tbody>{asRows(worst).map((r, i) => (
+											<tr key={i} style={{ borderTop: `1px solid ${C.line}` }}>
+												<td>{String(r.name)}</td><td>{String(r.la)}</td>
+												<td style={{ color: C.red, fontWeight: 700 }}>{N(r.rating)}</td><td>{String(r.rated)}</td>
+											</tr>
+										))}</tbody>
+									</table>
+									{asRows(worst).length === 0 && <p style={{ fontSize: 13, color: C.muted }}>Nobody here scored 0 or 1.</p>}
+								</>
 							)}
 						</section>
 					</div>
@@ -484,7 +524,7 @@ export default function CrispyDuck() {
 							</div>
 						) : (
 							<div>
-								<Heading>Average rating by snapshot</Heading>
+								<Heading>Average rating by snapshot{inArea}</Heading>
 								<ResponsiveContainer width="100%" height={220}>
 									<LineChart data={trendRows.map((r) => ({ d: String(r.d), avg: N(r.avg_rating) }))}>
 										<XAxis dataKey="d" stroke={C.muted} fontSize={11} />
@@ -519,6 +559,7 @@ export default function CrispyDuck() {
 					<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><FooterLogo height={32} /> <span style={{ color: C.muted }}>on</span> <strong style={{ color: C.md }}>MotherDuck</strong> <span className="animate-bounce" style={{ display: 'inline-block', fontSize: 20 }}>🦆</span></span>
 				</div>
 			</footer>
+			</div>
 		</main>
 	);
 }
