@@ -224,20 +224,10 @@ models:
         data_tests: [unique, not_null]
       - name: hygiene_rating
         data_tests: [not_null]
-  - name: cuisine_ratings
-    description: Serving table for the face-off chapter. Average rating by cuisine for confidently matched places.
-    columns:
-      - name: cuisine
-        data_tests: [unique, not_null]
   - name: cuisine_ratings_by_area
     description: Face-off totals by cuisine and local authority, so the Dive can filter by area.
     columns:
       - name: cuisine
         data_tests: [not_null]
-  - name: name_stats
-    description: Serving table for the leaders chapter. Chinese business names shared by five or more places.
-    columns:
-      - name: name_key
-        data_tests: [unique, not_null]
   - name: rating_snapshots
     description: Serving table for the trend chapter. Chinese businesses, one row per business per snapshot.

@@ -27,8 +27,7 @@ with app.setup:
     SHARE_NAME = "crispy_duck_gold"
     SHARE_SOURCE = "crispy_duck_lake"
     SHARE_DATABASE = "crispy_duck_public"
-    SHARE_TABLES = ["chinese_food_businesses", "cuisine_ratings", "cuisine_ratings_by_area",
-                    "name_stats", "rating_snapshots"]
+    SHARE_TABLES = ["chinese_food_businesses", "cuisine_ratings_by_area", "rating_snapshots"]
     # UNRESTRICTED lets anyone with the URL attach it (needed for the Dive Gallery).
     # ACCESS and VISIBILITY only apply when the share is first created.
     SHARE_ACCESS = "UNRESTRICTED"

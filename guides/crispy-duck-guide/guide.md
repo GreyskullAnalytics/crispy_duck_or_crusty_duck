@@ -8,7 +8,7 @@ inferred by matching each business to Overture Maps Places.
 
 | Database | Contents | Use it for |
 |---|---|---|
-| `crispy_duck_public.serving` | Five serving tables, publicly shared as `crispy_duck_gold` | The Dive and most questions |
+| `crispy_duck_public.serving` | Three serving tables, publicly shared as `crispy_duck_gold` | The Dive and most questions |
 | `crispy_duck_lake.dim` and `.fact` | Star schema for all cuisines (private) | Anything the serving tables cannot answer |
 | `crispy_duck_lake.silver` and `.bronze` | Cleaned tables and raw loads (private) | Debugging the pipeline |
 
@@ -17,9 +17,7 @@ inferred by matching each business to Overture Maps Places.
 | Table | Grain | Key columns |
 |---|---|---|
 | `chinese_food_businesses` | One rated Chinese business | `FHRSID`, `BusinessName`, `LocalAuthorityName`, `PostCode`, `hygiene_rating`, `RatingDate`, `lat`, `lon`, `confidence_tier`, `Region`, `name_key` |
-| `cuisine_ratings` | One cuisine | `cuisine`, `n`, `avg_rating`, `pct5`, `pct_poor` |
 | `cuisine_ratings_by_area` | One cuisine per local authority | `cuisine`, `Region`, `LocalAuthorityName`, `n`, `rating_sum` (average = `sum(rating_sum)/sum(n)`) |
-| `name_stats` | One normalised name used by 5 or more Chinese businesses | `name_key`, `display_name`, `n`, `avg_rating`, `pct_poor` |
 | `rating_snapshots` | One Chinese business per snapshot date | `snapshot_date`, `FHRSID`, `hygiene_rating`, `rating_date`, `confidence_tier`, `Region`, `LocalAuthorityName` |
 
 ## Rules for reading it
@@ -28,7 +26,7 @@ inferred by matching each business to Overture Maps Places.
 - Only rated businesses appear. Exempt and awaiting inspection are left out.
 - In the star schema the three inspector scores run the other way: lower is better.
 - `confidence_tier` says how sure the cuisine is: `high`, `medium`, `low` or `name_only` (no map match,
-  the name just sounds Chinese). Use `high` and `medium` when comparing cuisines, as `cuisine_ratings` does.
+  the name just sounds Chinese). Use `high` and `medium` when comparing cuisines, as `cuisine_ratings_by_area` does.
 - Northern Ireland is excluded. Scotland uses a different scheme and is not in the data.
 - `rating_snapshots` drops businesses that have since left the FSA data. `fact.establishment_rating_snapshot` keeps them.
 - A snapshot is when the data was loaded, not when the inspection happened. Use `rating_date` for that.
