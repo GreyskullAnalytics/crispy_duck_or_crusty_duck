@@ -20,7 +20,13 @@ select
     e.match_name_similarity                as name_sim,
     e.match_distance_m                     as dist_m,
     e.cuisine_match_method                 as match_method,
-    e.cuisine_confidence                   as confidence_tier
+    e.cuisine_confidence                   as confidence_tier,
+    la.region_name                         as "Region",
+    -- A tidied name, so "The Golden Dragon!" and "golden dragon" group together. Inside out:
+    -- lower case, strip accents, punctuation to spaces, squash spaces, drop a leading "the".
+    regexp_replace(
+        trim(regexp_replace(regexp_replace(strip_accents(lower(e.business_name)), '[^a-z0-9 ]', ' ', 'g'), '\s+', ' ', 'g')),
+        '^the ', '')                       as name_key
 from {{ ref('establishment') }} e
 -- JOIN keeps only businesses with a rating; LEFT JOIN keeps rows even without a match.
 join {{ ref('establishment_rating') }} f on f.fhrs_id = e.fhrs_id

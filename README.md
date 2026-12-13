@@ -78,7 +78,7 @@ Every business gets a cuisine and a confidence tier, so you can see how much to 
 
 ### 3. Silver to the Dive
 
-![Silver to the Dive: two facts sharing dimensions, four serving tables, then the share and the Dive](docs/diagrams/04-silver-to-dive.png)
+![Silver to the Dive: two facts sharing dimensions, five serving tables, then the share and the Dive](docs/diagrams/04-silver-to-dive.png)
 
 ## Schedule
 
@@ -112,7 +112,7 @@ CI runs the same test on pull requests without any secrets.
 ## Public Dive
 
 The share is `UNRESTRICTED` so the Dive can go in the [Dive Gallery](https://motherduck.com/dive-gallery/about/).
-It does not share the lake: the Flight copies the four tables the Dive reads into a small native database,
+It does not share the lake: the Flight copies the five tables the Dive reads into a small native database,
 `crispy_duck_public`, and shares only that. Submit the deployed Dive through
 the gallery and choose public. MotherDuck reviews it before it appears.
 

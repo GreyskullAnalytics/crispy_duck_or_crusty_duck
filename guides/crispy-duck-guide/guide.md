@@ -8,7 +8,7 @@ inferred by matching each business to Overture Maps Places.
 
 | Database | Contents | Use it for |
 |---|---|---|
-| `crispy_duck_public.serving` | Four serving tables, publicly shared as `crispy_duck_gold` | The Dive and most questions |
+| `crispy_duck_public.serving` | Five serving tables, publicly shared as `crispy_duck_gold` | The Dive and most questions |
 | `crispy_duck_lake.dim` and `.fact` | Star schema for all cuisines (private) | Anything the serving tables cannot answer |
 | `crispy_duck_lake.silver` and `.bronze` | Cleaned tables and raw loads (private) | Debugging the pipeline |
 
@@ -16,10 +16,11 @@ inferred by matching each business to Overture Maps Places.
 
 | Table | Grain | Key columns |
 |---|---|---|
-| `chinese_food_businesses` | One rated Chinese business | `FHRSID`, `BusinessName`, `LocalAuthorityName`, `PostCode`, `hygiene_rating`, `RatingDate`, `lat`, `lon`, `confidence_tier` |
+| `chinese_food_businesses` | One rated Chinese business | `FHRSID`, `BusinessName`, `LocalAuthorityName`, `PostCode`, `hygiene_rating`, `RatingDate`, `lat`, `lon`, `confidence_tier`, `Region`, `name_key` |
 | `cuisine_ratings` | One cuisine | `cuisine`, `n`, `avg_rating`, `pct5`, `pct_poor` |
+| `cuisine_ratings_by_area` | One cuisine per local authority | `cuisine`, `Region`, `LocalAuthorityName`, `n`, `rating_sum` (average = `sum(rating_sum)/sum(n)`) |
 | `name_stats` | One normalised name used by 5 or more Chinese businesses | `name_key`, `display_name`, `n`, `avg_rating`, `pct_poor` |
-| `rating_snapshots` | One Chinese business per snapshot date | `snapshot_date`, `FHRSID`, `hygiene_rating`, `rating_date`, `confidence_tier` |
+| `rating_snapshots` | One Chinese business per snapshot date | `snapshot_date`, `FHRSID`, `hygiene_rating`, `rating_date`, `confidence_tier`, `Region`, `LocalAuthorityName` |
 
 ## Rules for reading it
 
