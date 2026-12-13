@@ -11,8 +11,7 @@ Usage: archive_old_bronze.py --keep-months 12 --out archive/ [--delete]
 import argparse
 from pathlib import Path
 
-import _bootstrap  # noqa: F401
-from common import connect, load_config
+from _bootstrap import connect, load_config
 
 # argparse reads the command line options, such as --keep-months 6.
 p = argparse.ArgumentParser()

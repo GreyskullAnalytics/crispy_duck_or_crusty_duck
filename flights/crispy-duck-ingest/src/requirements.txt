@@ -4,3 +4,5 @@ duckdb==2.0.1
 dlt[motherduck]==1.31.0
 # Arrow tables, used by the Overture lesson
 pyarrow>=16
+# the notebook format these files are written in
+marimo==0.26.1

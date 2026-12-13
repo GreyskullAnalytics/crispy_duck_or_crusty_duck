@@ -2,8 +2,7 @@
 import argparse
 from pathlib import Path
 
-import _bootstrap  # noqa: F401
-from common import connect, load_config
+from _bootstrap import connect, load_config
 
 p = argparse.ArgumentParser()
 p.add_argument("--out", default="backup")

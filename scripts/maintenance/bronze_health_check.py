@@ -1,6 +1,5 @@
 """Report on bronze: loads per source, row counts per load, and gaps. Read only."""
-import _bootstrap  # noqa: F401
-from common import connect, load_config
+from _bootstrap import connect, load_config
 
 # Three reports: loads per source, FHRS rows per load, places per Overture release.
 cfg = load_config()

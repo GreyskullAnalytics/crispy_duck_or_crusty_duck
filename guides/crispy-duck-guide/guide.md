@@ -35,7 +35,7 @@ inferred by matching each business to Overture Maps Places.
 
 ## Refresh
 
-The `crispy-duck-ingest-fhrs`, `crispy-duck-ingest-overture` and `crispy-duck-refresh` Flights run monthly, started by GitHub Actions because the Lite plan cannot
+The `crispy-duck-ingest-fhrs`, `crispy-duck-ingest-overture`, `crispy-duck-silver` and `crispy-duck-refresh` Flights run monthly, started by GitHub Actions because the Lite plan cannot
 schedule Flights. Code: https://github.com/GreyskullAnalytics/crispy_duck_or_crusty_duck
 
 ## Credit

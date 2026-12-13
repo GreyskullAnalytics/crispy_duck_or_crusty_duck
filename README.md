@@ -12,7 +12,7 @@
 <p align="center">
   <img alt="MotherDuck" src="https://img.shields.io/badge/MotherDuck-DuckLake-5F00C5">
   <img alt="dlt" src="https://img.shields.io/badge/bronze-dlt-2272B4">
-  <img alt="papermill" src="https://img.shields.io/badge/silver-papermill-117865">
+  <img alt="marimo" src="https://img.shields.io/badge/notebooks-marimo-117865">
   <img alt="dbt" src="https://img.shields.io/badge/gold-dbt-F2C811">
 </p>
 
@@ -29,30 +29,31 @@ MotherDuck-managed DuckLake database (`crispy_duck_lake`) and a Dive sits on top
 | Layer | Tool | Where |
 |---|---|---|
 | Bronze | dlt, append only. Two Flights, written as a [dlt tutorial](flights/crispy-duck-ingest/src/): FSA ratings API, then Overture Maps Places | [flights/crispy-duck-ingest/](flights/crispy-duck-ingest/) |
-| Silver | Jupyter notebook run with papermill. Cleans, types and matches | [src/silver/](flights/crispy-duck-refresh/src/silver/) |
+| Silver | A marimo notebook that is its own Flight. Cleans, types and matches | [silver.py](flights/crispy-duck-refresh/src/silver.py) |
 | Gold | dbt star schema (`dim.*`, `fact.*`) plus serving tables in `serving` | [dbt/](dbt/) |
-| Run | The refresh Flight builds silver and gold and publishes the share | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
+| Run | Four Flights: two ingest, silver, then refresh (gold and share) | [flights/crispy-duck-refresh/](flights/crispy-duck-refresh/) |
 | Serving | A Dive deployed with MotherDuck Blueprints | [dives/crispy-duck/](dives/crispy-duck/) |
 
-Settings, including the matching thresholds and cuisine mapping, are in [config.yml](flights/crispy-duck-refresh/src/config.yml).
+Every Flight is a [marimo](https://marimo.io) notebook saved as a plain `.py` file. Open one with `marimo edit <file>` to read
+it cell by cell; nothing is written until you press its button. Each has its settings at the top, and the matching
+thresholds and cuisine mapping are in [silver.py](flights/crispy-duck-refresh/src/silver.py).
 
 ## Read it as a tutorial
 
 The code is commented for someone new to these tools. Follow the data in this order:
 
 1. [ingest_fhrs.py](flights/crispy-duck-ingest/src/ingest_fhrs.py), then [ingest_overture.py](flights/crispy-duck-ingest/src/ingest_overture.py): loading raw data with dlt.
-2. [flight.py](flights/crispy-duck-refresh/src/flight.py): how the remaining steps are run.
-3. [The silver notebook](flights/crispy-duck-refresh/src/silver/silver_fhrs_overture.ipynb): cleaning and matching in SQL.
-4. [dbt/](dbt/), starting at [business_type.sql](dbt/models/gold/dim/business_type.sql): building a star schema.
-5. [publish_share.py](flights/crispy-duck-refresh/src/publish_share.py): sharing only the public tables.
-6. [dive.tsx](dives/crispy-duck/src/dive.tsx): the dashboard.
-7. [The manifests](flights/crispy-duck-refresh/blueprint.yml) and [workflows](.github/workflows/crispy_duck_monthly.yaml): deploying and scheduling.
+2. [silver.py](flights/crispy-duck-refresh/src/silver.py): cleaning and matching in SQL.
+3. [dbt/](dbt/), starting at [business_type.sql](dbt/models/gold/dim/business_type.sql): building a star schema.
+4. [flight.py](flights/crispy-duck-refresh/src/flight.py): running dbt, then sharing only the public tables.
+5. [dive.tsx](dives/crispy-duck/src/dive.tsx): the dashboard.
+6. [The manifests](flights/crispy-duck-refresh/blueprint.yml) and [workflows](.github/workflows/crispy_duck_monthly.yaml): deploying and scheduling.
 
 ## Repo layout
 
 ```
 flights/crispy-duck-ingest/    bronze: two dlt Flights, start here to learn dlt
-flights/crispy-duck-refresh/   silver, gold and share Flight
+flights/crispy-duck-refresh/   the silver Flight, and the gold and share Flight
 dbt/                           gold models
 dives/crispy-duck/             the dashboard
 guides/crispy-duck-guide/      how to query the data, for agents and people
@@ -82,18 +83,18 @@ Every business gets a cuisine and a confidence tier, so you can see how much to 
 ## Schedule
 
 The Lite plan cannot schedule Flights, so [crispy_duck_monthly.yaml](.github/workflows/crispy_duck_monthly.yaml)
-starts the Flights in order (FHRS, Overture, refresh) at 06:00 UTC on the 1st of each month and on demand. The work
+starts the Flights in order (FHRS, Overture, silver, refresh) at 06:00 UTC on the 1st of each month and on demand. The work
 happens on MotherDuck. The workflow only starts each run, waits and prints the log. A keep-alive job stops GitHub disabling the schedule on a quiet public repo.
 
-A Flight is a single file. Each ingest Flight is that file: the code you read is the code that runs. The refresh
-Flight has a notebook and a dbt project to run, so it clones this repo's `main` branch and runs them from there.
+A Flight is a single file, and each one here is a marimo notebook: the code you read is the code that runs. Only the
+refresh Flight also clones this repo's `main` branch, because a dbt project is a folder of files.
 
 ## Run it locally on synthetic data
 
 No network and no token needed:
 
 ```
-pip install -r flights/crispy-duck-ingest/src/requirements.txt -r flights/crispy-duck-refresh/src/requirements.txt
+pip install -r flights/crispy-duck-ingest/src/requirements.txt -r flights/crispy-duck-refresh/src/requirements.txt -r flights/crispy-duck-refresh/src/requirements-silver.txt
 python tests/e2e_local.py --with-dbt
 ```
 

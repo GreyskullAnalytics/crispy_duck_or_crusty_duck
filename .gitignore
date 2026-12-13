@@ -32,3 +32,4 @@ dbt/.user.yml
 .dlt/secrets.toml
 .env.*
 executed/
+__marimo__/
