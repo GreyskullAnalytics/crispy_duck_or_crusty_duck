@@ -29,11 +29,7 @@ resources:
         - type: catalog
           input: gold
           schema: serving
-          table: cuisine_ratings
-        - type: catalog
-          input: gold
-          schema: serving
-          table: name_stats
+          table: cuisine_ratings_by_area
         - type: catalog
           input: gold
           schema: serving
