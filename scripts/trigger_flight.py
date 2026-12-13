@@ -2,7 +2,7 @@
 # functions (names starting MD_), so plain DuckDB can start and watch them.
 # RUNNING THIS LOADS DATA.
 
-"""Run the Crispy Duck Flights in order (ingest, then refresh), waiting for each and printing its log.
+"""Run the Crispy Duck Flights in order (ingest, silver, then refresh), waiting for each and printing its log.
 
 Needs MOTHERDUCK_TOKEN for the identity that owns the Flights.
 """
@@ -16,7 +16,8 @@ import duckdb
 FLIGHTS = {
     "crispy-duck-ingest-fhrs": [],
     "crispy-duck-ingest-overture": ["FORCE_OVERTURE"],
-    "crispy-duck-refresh": ["FULL_REFRESH_SILVER"],
+    "crispy-duck-silver": ["FULL_REFRESH_SILVER"],
+    "crispy-duck-refresh": [],
 }
 
 

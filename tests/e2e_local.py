@@ -34,41 +34,17 @@ def sh(cmd: list[str], env: dict[str, str], cwd: Path | None = None) -> None:
         raise SystemExit(f"FAILED: {' '.join(cmd)}")
 
 
-# Runs both ingest Flights' load() against a local file and the fake sources.
-RUN_INGEST = """
-import sys, dlt, ingest_fhrs, ingest_overture
-db, ingest_fhrs.API_URL, ingest_overture.OVERTURE_URL, ingest_overture.RELEASE = sys.argv[1:]
-destination = dlt.destinations.duckdb(db)
-ingest_fhrs.load(destination)
-ingest_overture.load(destination)
-ingest_overture.load(destination)  # same release again: must load nothing
-"""
+# Run both ingest Flights' notebooks as scripts, exactly as MotherDuck does, against the fake sources.
+def ingest(env: dict[str, str], api: str, overture: Path, release: str) -> None:
+    env = dict(env, FHRS_API_BASE=api, OVERTURE_BASE=str(overture), OVERTURE_RELEASE=release)
+    sh([sys.executable, str(INGEST / "ingest_fhrs.py")], env)
+    sh([sys.executable, str(INGEST / "ingest_overture.py")], env)
+    sh([sys.executable, str(INGEST / "ingest_overture.py")], env)  # same release again: must load nothing
 
 
-# Run both ingest Flights against the fake sources.
-def ingest(env: dict[str, str], db: Path, api: str, overture: Path, release: str) -> None:
-    sh([sys.executable, "-c", RUN_INGEST, str(db), api, str(overture), release],
-       dict(env, PYTHONPATH=str(INGEST)))
-
-
-# Run the silver notebook the same way the refresh Flight does.
-def silver(env: dict[str, str], tmp: Path, name: str, full_refresh: bool = False) -> None:
-    import papermill as pm
-
-    old = os.environ.copy()
-    os.environ.update(env)
-    try:
-        pm.execute_notebook(
-            str(PIPELINE / "silver" / "silver_fhrs_overture.ipynb"),
-            str(tmp / f"silver_{name}.ipynb"),
-            parameters={"full_refresh": full_refresh},
-            cwd=str(PIPELINE / "silver"),
-            progress_bar=False,
-            kernel_name="python3",
-        )
-    finally:
-        os.environ.clear()
-        os.environ.update(old)
+# Run the silver notebook the same way its Flight does.
+def silver(env: dict[str, str], full_refresh: bool = False) -> None:
+    sh([sys.executable, str(PIPELINE / "silver.py")], dict(env, FULL_REFRESH_SILVER=str(full_refresh).lower()))
 
 
 def main() -> None:
@@ -78,6 +54,8 @@ def main() -> None:
     ov = tmp / "overture"
     fixtures.write_overture(ov, "2026-11-18.0")
     fixtures.write_overture(ov, "2026-12-17.0")
+    # No token may reach the pipeline, so nothing here can touch MotherDuck.
+    os.environ.pop("MOTHERDUCK_TOKEN", None)
     base_env = dict(
         os.environ,
         CRISPY_DUCK_LOCAL_DB=str(db),
@@ -87,9 +65,8 @@ def main() -> None:
     # First run: everything is new.
     # Month 1
     server, url = fixtures.start_api(1)
-    env = base_env
-    ingest(env, db, url, ov, "2026-11-18.0")
-    silver(env, tmp, "m1")
+    ingest(base_env, url, ov, "2026-11-18.0")
+    silver(base_env)
     server.shutdown()
 
     con = duckdb.connect(str(db), read_only=True)
@@ -102,9 +79,8 @@ def main() -> None:
 
     # Month 2: re-rated businesses and a new Overture release
     server, url = fixtures.start_api(2)
-    env = base_env
-    ingest(env, db, url, ov, "2026-12-17.0")
-    silver(env, tmp, "m2")
+    ingest(base_env, url, ov, "2026-12-17.0")
+    silver(base_env)
     server.shutdown()
 
     con = duckdb.connect(str(db), read_only=True)
@@ -122,13 +98,13 @@ def main() -> None:
 
     # A rerun with nothing new must not add snapshots
     # Incremental processing: nothing new in bronze means nothing added to silver.
-    silver(env, tmp, "m2b")
+    silver(base_env)
     con = duckdb.connect(str(db), read_only=True)
     assert con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0] == 2
     con.close()
 
     # Full refresh rebuilds the same thing
-    silver(env, tmp, "m2c", full_refresh=True)
+    silver(base_env, full_refresh=True)
     con = duckdb.connect(str(db), read_only=True)
     assert con.execute("select count(distinct load_id) from silver.establishment_snapshot").fetchone()[0] == 2
     con.close()
@@ -141,19 +117,17 @@ def main() -> None:
         print("dbt build ok")
 
         sys.path.insert(0, str(PIPELINE))
-        import yaml
-        from publish_share import copy_tables
+        from flight import SHARE_TABLES, copy_tables
 
-        share = yaml.safe_load((PIPELINE / "config.yml").read_text(encoding="utf-8"))["share"]
         con = duckdb.connect(str(db))
         con.execute(f"ATTACH '{tmp / 'public.duckdb'}' AS public_copy")
         for _ in range(2):  # the second run replaces the first
-            copy_tables(con, db.stem, "public_copy", share["tables"])
+            copy_tables(con, db.stem, "public_copy", SHARE_TABLES)
         copied = con.execute(
             "SELECT schema_name || '.' || table_name FROM duckdb_tables() WHERE database_name = 'public_copy'"
         ).fetchall()
         con.close()
-        assert sorted(t for (t,) in copied) == sorted(f"serving.{t}" for t in share["tables"]), copied
+        assert sorted(t for (t,) in copied) == sorted(f"serving.{t}" for t in SHARE_TABLES), copied
         print("public copy ok")
 
     print("E2E PASSED", tmp)

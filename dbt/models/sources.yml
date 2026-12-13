@@ -1,10 +1,10 @@
 # "Sources" are tables dbt reads but does not build: here, the silver tables made
-# by the notebook. Models refer to them with source(), so dbt knows the lineage.
+# by the notebook (silver.py). Models refer to them with source(), so dbt knows the lineage.
 
 version: 2
 sources:
   - name: silver
-    description: Typed, cleaned tables built by the silver notebook (flights/crispy-duck-refresh/src/silver).
+    description: Typed, cleaned tables built by the silver notebook (flights/crispy-duck-refresh/src/silver.py).
     database: "{{ target.database }}"
     schema: silver
     tables:

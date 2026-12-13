@@ -4,7 +4,7 @@
 schemaVersion: 1
 name: crispy-duck-refresh
 title: Crispy Duck refresh
-description: Builds silver and gold in DuckLake from bronze and publishes the share.
+description: Builds silver and gold in DuckLake from bronze and publishes the share. Two Flights, silver then refresh.
 
 # What this package offers to others. The Dive and Guide ask for "gold".
 outputs:
@@ -14,7 +14,7 @@ outputs:
 # The things to create: a share and a Flight.
 resources:
   shares:
-    # Created by the Flight on its first run. Keep in step with src/config.yml.
+    # Created by the refresh Flight on its first run. Keep in step with src/flight.py.
     # UNRESTRICTED is what a public Dive Gallery entry needs.
     gold:
       name: crispy_duck_gold
@@ -29,23 +29,34 @@ resources:
           access: RESTRICTED
           visibility: HIDDEN
 
-  # The Flight: which file to run and which libraries to install.
+  # The Flights: which file to run and which libraries to install.
   flights:
+    silver:
+      name: crispy-duck-silver
+      source: src/silver.py
+      requirements: src/requirements-silver.txt
+      maxRuntimeSec: 3600
+      runOnDeploy: false
+      secrets: []
+      # true rebuilds silver from every bronze load.
+      config:
+        FULL_REFRESH_SILVER: "false"
+      targets:
+        preview:
+          name: crispy-duck-silver:${target.branch} (Preview)
+          deploy: false
+
     refresh:
       name: crispy-duck-refresh
       source: src/flight.py
       requirements: src/requirements.txt
       # No scheduleCron: the Lite plan cannot schedule Flights, so GitHub Actions starts it.
-      # Under the deploy job's 120 minute limit, which waits for this run.
       # 3600 is the most the current MotherDuck plan allows.
       maxRuntimeSec: 3600
       # A deploy only updates the Flight. The monthly workflow runs it.
       runOnDeploy: false
       # No extra secrets. MotherDuck gives every Flight its token.
       secrets: []
-      # Default settings, which the Flight reads as environment variables. A run can override them.
-      config:
-        FULL_REFRESH_SILVER: "false"
       targets:
         preview:
           name: crispy-duck-refresh:${target.branch} (Preview)

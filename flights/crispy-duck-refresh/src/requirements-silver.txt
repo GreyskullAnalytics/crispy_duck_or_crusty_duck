@@ -1,0 +1,3 @@
+# Libraries the crispy-duck-silver Flight installs before running.
+duckdb==2.0.1
+marimo==0.26.1

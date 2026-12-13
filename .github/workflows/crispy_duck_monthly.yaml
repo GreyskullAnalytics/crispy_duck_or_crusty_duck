@@ -43,7 +43,7 @@ jobs:
           python-version: "3.12"
       - run: pip install duckdb==2.0.1
       # The work happens in Flights on MotherDuck. This only starts and watches them.
-      # Run the three Flights in order.
+      # Run the four Flights in order.
       - run: python scripts/trigger_flight.py
 
   keep-alive:
