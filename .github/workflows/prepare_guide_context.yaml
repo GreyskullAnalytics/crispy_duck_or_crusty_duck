@@ -17,7 +17,7 @@ on:
 
 jobs:
   context:
-    uses: motherduckdb/motherduck-blueprints/.github/workflows/reusable_prepare_guide_context.yaml@v0.11.2
+    uses: motherduckdb/motherduck-blueprints/.github/workflows/reusable_prepare_guide_context.yaml@v0.11.4
     with:
       root: ${{ inputs.root }}
       dbt: ${{ inputs.dbt }}
