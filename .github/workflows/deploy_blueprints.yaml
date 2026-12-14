@@ -57,7 +57,7 @@ on:
 
 jobs:
   deploy:
-    uses: motherduckdb/motherduck-blueprints/.github/workflows/reusable_deploy_blueprints.yaml@v0.11.2
+    uses: motherduckdb/motherduck-blueprints/.github/workflows/reusable_deploy_blueprints.yaml@v0.11.4
     # Passes only this secret. The reusable job reads it from the GitHub Environment its target selects.
     secrets:
       MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
