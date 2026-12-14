@@ -11,7 +11,7 @@ on:
 
 jobs:
   doctor:
-    uses: motherduckdb/motherduck-blueprints/.github/workflows/reusable_blueprints_doctor.yaml@v0.11.2
+    uses: motherduckdb/motherduck-blueprints/.github/workflows/reusable_blueprints_doctor.yaml@v0.11.4
     # Optional runner settings. Defaults are shown:
     # with:
     #   runs-on: ubuntu-latest # Or a JSON array, such as '["self-hosted", "linux"]'.
